@@ -240,14 +240,11 @@
   position: relative;
   z-index: 2;
 }
-  transition: all 0.25s ease;
-}
 
 .channel-action-btn:hover {
-  background: #5e0099;
-  color: white;
-  border-color: transparent;
+  background: linear-gradient(135deg, #7a0dcc 0%, #9b1dcc 100%);
   transform: translateY(-2px);
+  box-shadow: 0 7px 20px rgba(90, 11, 160, 0.5);
 }
 
 /* ======================================================
@@ -284,7 +281,7 @@
 }
 
 .submit-btn {
-  background: linear-gradient(135deg, #7a14c7, #5e0099);
+  background: linear-gradient(135deg, #5a0ba0 0%, #7a14c7 50%, #9c27b0 100%);
   color: white;
   border: none;
   padding: 14px;
@@ -292,7 +289,7 @@
   font-weight: 700;
   border-radius: 30px;
   cursor: pointer;
-  box-shadow: 0 4px 15px rgba(94, 0, 153, 0.2);
+  box-shadow: 0 4px 18px rgba(90, 11, 160, 0.4);
   transition: all 0.25s ease;
 }
 
@@ -427,27 +424,4 @@
   width: 100%;
 }
 
-.channel-action-btn:hover {
-  background: linear-gradient(135deg, #7a0dcc 0%, #9b1dcc 100%);
-  transform: translateY(-2px);
-  box-shadow: 0 7px 20px rgba(90, 11, 160, 0.5);
-}
 
-.submit-btn {
-  background: linear-gradient(135deg, #5a0ba0 0%, #7a14c7 50%, #9c27b0 100%);
-  color: white;
-  border: none;
-  padding: 14px;
-  font-size: 17px;
-  font-weight: 700;
-  border-radius: 30px;
-  cursor: pointer;
-  box-shadow: 0 4px 18px rgba(90, 11, 160, 0.4);
-  transition: all 0.25s ease;
-}
-
-.submit-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 7px 24px rgba(90, 11, 160, 0.55);
-  background: linear-gradient(135deg, #7a0dcc 0%, #9b1dcc 100%);
-}
