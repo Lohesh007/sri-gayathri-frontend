@@ -191,10 +191,10 @@ export default function AdminOrders() {
                       disabled={savingId === o._id || o.status === "Cancelled" || o.status === "Delivered"}
                       onChange={(e) => handleStatusChange(o._id, e.target.value, o.status)}
                     >
-                      {(o.status === "StockIssue" || o.status === "PaymentMismatch") && (
+                      {(o.status === "StockIssue" || o.status === "PaymentMismatch" || o.status === "ProcessingPayment") && (
                         <option value={o.status}>{o.status} (Review)</option>
                       )}
-                      {o.status !== "StockIssue" && o.status !== "PaymentMismatch" && (
+                      {o.status !== "StockIssue" && o.status !== "PaymentMismatch" && o.status !== "ProcessingPayment" && (
                         <>
                           <option>Pending</option>
                           <option>Processing</option>

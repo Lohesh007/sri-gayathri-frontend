@@ -135,6 +135,7 @@ const Orders = () => {
         return <span className="status cancelled">❌ Cancelled</span>;
       case "StockIssue":
       case "PaymentMismatch":
+      case "ProcessingPayment":
         return <span className="status cancelled">Needs Support Review</span>;
       default:
         return <span className="status placed">✔ Order Placed</span>;
@@ -154,7 +155,7 @@ const Orders = () => {
       );
     }
 
-    if (status === "StockIssue" || status === "PaymentMismatch") {
+    if (status === "StockIssue" || status === "PaymentMismatch" || status === "ProcessingPayment") {
       return (
         <div className="order-timeline cancelled">
           <div className="timeline-step completed active cancelled">

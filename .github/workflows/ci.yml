@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [security-fixes]
+    branches: [security-fixes, security-fixes-integrated]
 
 jobs:
   frontend-checks:

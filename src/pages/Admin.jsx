@@ -149,22 +149,40 @@ const Admin = () => {
 
   const uploadSingleFile = async (file) => {
     if (!file) return null;
-    const data = new FormData();
-    data.append("file", file);
-    data.append("upload_preset", "ecommerce_images");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size <= 0 || file.size > 5 * 1024 * 1024) {
+      throw new Error("Choose a JPG, PNG or WebP image smaller than 5 MB.");
+    }
 
     try {
-      const res = await fetch("https://api.cloudinary.com/v1_1/dontth6xt/image/upload", {
+      const sigRes = await API.post("/products/upload-signature", {
+        fileType: file.type,
+        fileSize: file.size,
+      });
+      const { signature, timestamp, apiKey, cloudName, folder, allowed_formats } = sigRes.data || {};
+      if (!signature || !timestamp || !apiKey || !cloudName) {
+        throw new Error("Server failed to authorize image upload.");
+      }
+
+      const data = new FormData();
+      data.append("file", file);
+      data.append("api_key", apiKey);
+      data.append("timestamp", String(timestamp));
+      data.append("signature", signature);
+      if (folder) data.append("folder", folder);
+      if (allowed_formats) data.append("allowed_formats", allowed_formats);
+
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
         method: "POST",
         body: data,
       });
 
       const uploaded = await res.json();
       if (uploaded.secure_url) return uploaded.secure_url;
-      throw new Error("Image upload failed. Please retry after checking Cloudinary upload settings.");
+      throw new Error(uploaded.error?.message || "Image upload failed. Please retry after checking Cloudinary upload settings.");
     } catch (err) {
-      console.error("Cloudinary upload fallback to Base64:", err);
-      throw new Error("Image upload failed. Please retry after checking Cloudinary upload settings.");
+      console.error("Signed Cloudinary upload failed:", err);
+      const serverMsg = err.response?.data?.message || err.message;
+      throw new Error(serverMsg || "Image upload failed. Please retry after checking Cloudinary upload settings.");
     }
   };
 
@@ -228,7 +246,7 @@ const Admin = () => {
       console.error("Failed to add product:", err);
       showAlert({
         title: "Error",
-        message: err.response?.data?.message || "Failed to create product record",
+        message: err.response?.data?.message || err.message || "Failed to create product record",
         type: "error"
       });
     } finally {
@@ -277,7 +295,7 @@ const Admin = () => {
       console.error("Failed to update product:", err);
       showAlert({
         title: "Error",
-        message: err.response?.data?.message || "Failed to save product details",
+        message: err.response?.data?.message || err.message || "Failed to save product details",
         type: "error"
       });
     } finally {

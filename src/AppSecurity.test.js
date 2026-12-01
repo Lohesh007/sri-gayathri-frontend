@@ -10,6 +10,8 @@ import ProductDetails from "./pages/ProductDetails";
 import Cart from "./pages/Cart";
 import Orders from "./pages/Orders";
 import Admin from "./pages/Admin";
+import Home from "./pages/Home";
+import Navbar from "./components/Navbar";
 
 if (!global.TextEncoder) {
   const { TextEncoder, TextDecoder } = require("util");
@@ -287,15 +289,41 @@ test("Admin page rejects invalid file upload type/size and sends only allowliste
   expect(await screen.findByText(/All additional images must be JPG, PNG or WebP smaller than 5 MB\./i)).toBeInTheDocument();
   expect(API.post).not.toHaveBeenCalled();
 
-  // Valid upload submits only allowlisted fields
+  // Valid signed upload requests backend signature and submits only allowlisted fields
   fireEvent.click(screen.getByRole("button", { name: /^OK$/i }));
   fireEvent.change(extraInput, { target: { files: [] } });
   global.fetch = jest.fn().mockResolvedValue({
     json: async () => ({ secure_url: "https://res.cloudinary.com/demo/image/upload/blessed.jpg" }),
   });
-  API.post.mockResolvedValueOnce({ data: { message: "Product added" } });
+  API.post.mockImplementation((url) => {
+    if (url === "/products/upload-signature") {
+      return Promise.resolve({
+        data: {
+          signature: "mock-sha1-sig",
+          timestamp: 1700000000,
+          apiKey: "mock_api_key",
+          cloudName: "mock_cloud",
+          folder: "sri-gayathri-products",
+          allowed_formats: "jpg,jpeg,png,webp",
+        },
+      });
+    }
+    return Promise.resolve({ data: { message: "Product added" } });
+  });
 
   fireEvent.click(screen.getByRole("button", { name: /Add Product/i }));
+  await waitFor(() => expect(API.post).toHaveBeenCalledWith(
+    "/products/upload-signature",
+    expect.objectContaining({ fileType: "image/jpeg" })
+  ));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith(
+    "https://api.cloudinary.com/v1_1/mock_cloud/image/upload",
+    expect.objectContaining({ method: "POST" })
+  ));
+  const uploadedFormData = global.fetch.mock.calls[0][1].body;
+  expect(uploadedFormData.get("upload_preset")).toBeNull();
+  expect(uploadedFormData.get("signature")).toBe("mock-sha1-sig");
+  expect(uploadedFormData.get("api_key")).toBe("mock_api_key");
   await waitFor(() => expect(API.post).toHaveBeenCalledWith(
     "/products/add",
     expect.objectContaining({
@@ -308,4 +336,27 @@ test("Admin page rejects invalid file upload type/size and sends only allowliste
       stock: 10,
     })
   ));
+});
+
+test("Home and Navbar preserve category cards, category photo order, and navigation links", async () => {
+  API.get.mockResolvedValue({ data: [] });
+
+  renderWithProviders(
+    <>
+      <Navbar />
+      <Home />
+    </>
+  );
+
+  expect(await screen.findByText(/Shop By Category/i)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /^Home$/i })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /^Products$/i })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /^About$/i })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /^Contact$/i })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /^Rosaries$/i })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /^Statues$/i })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /^Photos$/i })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /^Cross$/i })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /^Keychain$/i })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /^Others$/i })).toBeInTheDocument();
 });
