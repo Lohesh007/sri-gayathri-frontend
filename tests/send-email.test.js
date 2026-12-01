@@ -59,19 +59,26 @@ describe("Netlify send-email function security", () => {
     assert.equal(crlfSubj.statusCode, 400);
   });
 
-  test("sends email via mocked nodemailer transport on valid request", async () => {
+  test("sends email via mocked nodemailer transport on valid request with Gmail defaults", async () => {
     process.env.EMAIL_API_SECRET = "correct-test-secret";
     process.env.EMAIL_USER = "store@example.com";
     process.env.EMAIL_PASS = "mock-app-pass";
+    delete process.env.EMAIL_HOST;
+    delete process.env.EMAIL_PORT;
+    delete process.env.EMAIL_FROM;
 
+    const transportConfigs = [];
     const calls = [];
     const origCreateTransport = nodemailer.createTransport;
-    nodemailer.createTransport = () => ({
-      sendMail: async (mail) => {
-        calls.push(mail);
-        return { messageId: "mock-id" };
-      },
-    });
+    nodemailer.createTransport = (cfg) => {
+      transportConfigs.push(cfg);
+      return {
+        sendMail: async (mail) => {
+          calls.push(mail);
+          return { messageId: "mock-id" };
+        },
+      };
+    };
 
     try {
       const res = await handler({
@@ -85,10 +92,73 @@ describe("Netlify send-email function security", () => {
         }),
       });
       assert.equal(res.statusCode, 200);
+      assert.equal(transportConfigs[0].host, "smtp.gmail.com");
+      assert.equal(transportConfigs[0].port, 587);
+      assert.equal(transportConfigs[0].secure, false);
       assert.equal(calls.length, 1);
       assert.equal(calls[0].to, "customer@example.com");
+      assert.equal(calls[0].from, "Sri Gayathri Religious <store@example.com>");
     } finally {
       nodemailer.createTransport = origCreateTransport;
+    }
+  });
+
+  test("supports Mailtrap EMAIL_HOST, EMAIL_PORT, EMAIL_FROM overrides and safe failure handling", async () => {
+    process.env.EMAIL_API_SECRET = "correct-test-secret";
+    process.env.EMAIL_USER = "mailtrap_user_id";
+    process.env.EMAIL_PASS = "mailtrap_mock_pass";
+    process.env.EMAIL_HOST = "sandbox.smtp.mailtrap.io";
+    process.env.EMAIL_PORT = "2525";
+    process.env.EMAIL_FROM = "staging@example.com";
+
+    const transportConfigs = [];
+    const calls = [];
+    const origCreateTransport = nodemailer.createTransport;
+    nodemailer.createTransport = (cfg) => {
+      transportConfigs.push(cfg);
+      return {
+        sendMail: async (mail) => {
+          calls.push(mail);
+          return { messageId: "mock-mailtrap-id" };
+        },
+      };
+    };
+
+    try {
+      const res = await handler({
+        httpMethod: "POST",
+        headers: {},
+        body: JSON.stringify({
+          to: "staging-tester@example.com",
+          subject: "Staging Verification",
+          html: "<p>Verify</p>",
+          secret: "correct-test-secret",
+        }),
+      });
+      assert.equal(res.statusCode, 200);
+      assert.equal(transportConfigs[0].host, "sandbox.smtp.mailtrap.io");
+      assert.equal(transportConfigs[0].port, 2525);
+      assert.equal(transportConfigs[0].secure, false);
+      assert.equal(calls[0].from, "Sri Gayathri Religious <staging@example.com>");
+
+      // Invalid EMAIL_PORT returns 500 safely without calling SMTP
+      process.env.EMAIL_PORT = "not-a-port";
+      const badPortRes = await handler({
+        httpMethod: "POST",
+        headers: {},
+        body: JSON.stringify({
+          to: "staging-tester@example.com",
+          subject: "Staging Verification",
+          html: "<p>Verify</p>",
+          secret: "correct-test-secret",
+        }),
+      });
+      assert.equal(badPortRes.statusCode, 500);
+    } finally {
+      nodemailer.createTransport = origCreateTransport;
+      delete process.env.EMAIL_HOST;
+      delete process.env.EMAIL_PORT;
+      delete process.env.EMAIL_FROM;
     }
   });
 });

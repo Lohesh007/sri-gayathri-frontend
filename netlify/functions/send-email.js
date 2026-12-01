@@ -60,14 +60,23 @@ exports.handler = async (event) => {
     const emailPass = process.env.EMAIL_PASS;
     if (!emailUser || !emailPass) return { statusCode: 500, headers, body: JSON.stringify({ error: "Email service is not configured" }) };
 
+    const emailHost = (process.env.EMAIL_HOST || "").trim() || "smtp.gmail.com";
+    const rawPort = (process.env.EMAIL_PORT || "").trim();
+    const emailPort = rawPort ? Number(rawPort) : 587;
+    if (!Number.isInteger(emailPort) || emailPort < 1 || emailPort > 65535) {
+      return { statusCode: 500, headers, body: JSON.stringify({ error: "Email service is not configured" }) };
+    }
+    const configuredFrom = (process.env.EMAIL_FROM || "").trim();
+    const fromAddress = configuredFrom || (emailUser.includes("@") ? emailUser : "noreply@srigayathri-staging.local");
+
     const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com",
-      port: 587,
-      secure: false,
+      host: emailHost,
+      port: emailPort,
+      secure: emailPort === 465,
       auth: { user: emailUser, pass: emailPass },
     });
     await transporter.sendMail({
-      from: `Sri Gayathri Religious <${emailUser}>`,
+      from: `Sri Gayathri Religious <${fromAddress}>`,
       to: cleanTo,
       subject: cleanSubject,
       html,

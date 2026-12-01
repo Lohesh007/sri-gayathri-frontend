@@ -25,45 +25,52 @@ Use this guide to test the website safely in an isolated staging environment **b
    - **Secret:** Create a brand-new random string (different from `RAZORPAY_KEY_SECRET` and different from production).
    - **Active Events:** Check `payment.captured` and `order.paid`.
 
-### C. Staging Backend (Localhost or Staging Web Service)
-Create a local `.env` (never commit it) or staging service variables:
+### C. Staging Backend (Render Web Service: `sri-gayathri-backend-staging`)
+Create a separate Render Web Service on branch `security-fixes` with staging-only variables:
 ```text
-PORT=5000
-NODE_ENV=development
+PORT=10000
+NODE_ENV=production
 MONGO_URI=mongodb+srv://<STAGING_DB_USER>:<STAGING_DB_PASSWORD>@<STAGING_CLUSTER_HOST>/sri_gayathri_staging
+EXPECTED_DB_NAME=sri_gayathri_staging
 JWT_SECRET=<STAGING_RANDOM_32_BYTE_SECRET>
-FRONTEND_URL=http://localhost:3000
+FRONTEND_URL=https://<YOUR-STAGING-SITE>.netlify.app
+STAGING_STRICT_CORS=true
 RAZORPAY_KEY_ID=rzp_test_<YOUR_TEST_KEY_ID>
 RAZORPAY_KEY_SECRET=<YOUR_TEST_KEY_SECRET>
 RAZORPAY_WEBHOOK_SECRET=<YOUR_TEST_WEBHOOK_SECRET>
 EMAIL_FUNCTION_URL=https://<YOUR-STAGING-SITE>.netlify.app/.netlify/functions/send-email
 EMAIL_API_SECRET=<STAGING_EMAIL_API_SECRET>
-CLOUDINARY_CLOUD=<YOUR_TEST_CLOUDINARY_CLOUD>
-CLOUDINARY_KEY=<YOUR_TEST_CLOUDINARY_KEY>
-CLOUDINARY_SECRET=<YOUR_TEST_CLOUDINARY_SECRET>
+ADMIN_EMAILS=<STAGING_TEST_INBOX_EMAIL>
+CLOUDINARY_CLOUD=<YOUR_CLOUDINARY_CLOUD>
+CLOUDINARY_KEY=<YOUR_CLOUDINARY_API_KEY>
+CLOUDINARY_SECRET=<YOUR_CLOUDINARY_API_SECRET>
+CLOUDINARY_FOLDER=staging_products
 ```
 
-### D. Staging Frontend (Localhost or Netlify Deploy Preview / Separate Test Site)
-In local `.env` (untracked by Git) or staging Netlify site environment variables:
+### D. Staging Frontend (Separate Netlify Site: `sri-gayathri-staging.netlify.app`)
+Keep the production Netlify site configuration untouched. On the separate staging Netlify site, configure:
 ```text
+REACT_APP_API_URL=https://<YOUR-STAGING-BACKEND>.onrender.com/api
 REACT_APP_RAZORPAY_KEY_ID=rzp_test_<YOUR_TEST_KEY_ID>
 ```
-And for the Netlify `send-email` function in staging Netlify environment variables:
+And for the Netlify `send-email` function using Mailtrap Sandbox in staging Netlify environment variables:
 ```text
 EMAIL_API_SECRET=<STAGING_EMAIL_API_SECRET>
-EMAIL_USER=<YOUR_TEST_GMAIL_ADDRESS>
-EMAIL_PASS=<YOUR_TEST_GMAIL_APP_PASSWORD>
+EMAIL_HOST=sandbox.smtp.mailtrap.io
+EMAIL_PORT=2525
+EMAIL_USER=<YOUR_MAILTRAP_USERNAME>
+EMAIL_PASS=<YOUR_MAILTRAP_PASSWORD>
+EMAIL_FROM=noreply@srigayathri-staging.local
 ```
 
-### E. Test Email Destination
-- Use a personal or test inbox when registering/placing test orders.
-- Verify verification links, password reset links, and order receipts arrive without exposing real customer addresses.
+### E. Test Email Destination (Mailtrap Sandbox)
+- All registration, password reset, order receipt, and `ADMIN_EMAILS` notifications capture safely inside your Mailtrap inbox without sending external emails to customers or store owners.
 
 ### F. Test Cloudinary Configuration
 1. Log into **Cloudinary Console** (`https://console.cloudinary.com`).
-2. Ideally use a separate test cloud or test folder (`sri-gayathri-products`).
-3. Ensure the backend staging `.env` has `CLOUDINARY_CLOUD`, `CLOUDINARY_KEY`, and `CLOUDINARY_SECRET`.
-4. After verifying signed uploads work on staging, test disabling unsigned uploads on your test/staging preset before doing the cutover in production.
+2. Staging backend sets `CLOUDINARY_FOLDER=staging_products`, isolating all test uploads away from the production folder (`sri-gayathri-products`).
+3. Ensure the backend staging Render service has `CLOUDINARY_CLOUD`, `CLOUDINARY_KEY`, `CLOUDINARY_SECRET`, and `CLOUDINARY_FOLDER=staging_products`.
+4. After verifying signed uploads work on staging, test disabling unsigned uploads carefully before production cutover.
 
 ---
 
