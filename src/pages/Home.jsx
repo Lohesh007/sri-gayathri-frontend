@@ -123,23 +123,23 @@ const Home = () => {
   const categoriesList = [
     {
       name: "Rosaries", icon: "✦", desc: "Premium thread, wood & chain rosaries",
-      img: "https://images.unsplash.com/photo-1565793298595-6a879b1d9492?auto=format&fit=crop&w=600&q=80"
+      img: "/category-images/rosary.jpg"
     },
     {
       name: "Statues", icon: "✝", desc: "Beautiful ceramic, fibre & POP statues",
-      img: "https://images.unsplash.com/photo-1548625361-58a9d976879f?auto=format&fit=crop&w=600&q=80"
+      img: "/category-images/statues.webp"
     },
     {
       name: "Photos", icon: "◈", desc: "Framed wall photos & holy pictures",
-      img: "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=600&q=80"
+      img: "/category-images/photo.webp"
     },
     {
       name: "Cross", icon: "✚", desc: "Altar standing and wall crucifixes",
-      img: "https://images.unsplash.com/photo-1515269729484-65b773eb7d04?auto=format&fit=crop&w=600&q=80"
+      img: "/category-images/cross.jpg"
     },
     {
       name: "Keychain", icon: "◉", desc: "Devotional keyrings & holy pendants",
-      img: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=600&q=80"
+      img: "/category-images/keychain.webp"
     },
     {
       name: "Others", icon: "◆", desc: "Car stands, candle stands & divine gifts",

@@ -303,27 +303,27 @@
   box-shadow: 0 8px 20px rgba(212, 175, 55, 0.25);
 }
 
-/* Background image with half opacity */
+/* Background image with increased opacity for visibility */
 .category-bg-img {
   position: absolute;
   inset: 0;
   background-size: cover;
   background-position: center;
-  opacity: 0.45;
+  opacity: 0.65;
   z-index: 0;
   transition: opacity 0.3s ease;
 }
 
 .category-card:hover .category-bg-img {
-  opacity: 0.6;
+  opacity: 0.80;
 }
 
-/* Semi-transparent overlay so text stays readable */
+/* Light overlay so text stays readable while photo shines through */
 .category-card::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(255,255,255,0.35) 0%, rgba(240,225,255,0.55) 100%);
+  background: linear-gradient(180deg, rgba(255,255,255,0.20) 0%, rgba(245,235,255,0.38) 100%);
   z-index: 1;
 }
 
@@ -336,21 +336,24 @@
 .category-icon {
   font-size: 34px;
   margin-bottom: 8px;
+  color: #3b005e;
+  text-shadow: 0 0 10px rgba(255,255,255,0.95), 0 1px 3px rgba(255,255,255,0.95);
 }
 
 .category-card h3 {
-  color: #3b005e;
+  color: #2c004a;
   font-size: 17px;
   margin-bottom: 4px;
   font-weight: 800;
-  text-shadow: 0 1px 3px rgba(255,255,255,0.8);
+  text-shadow: 0 0 10px rgba(255,255,255,0.98), 0 1px 4px rgba(255,255,255,0.95);
 }
 
 .category-card p {
   font-size: 13px;
-  color: #4a0072;
+  color: #2c004a;
   line-height: 1.35;
-  font-weight: 500;
+  font-weight: 600;
+  text-shadow: 0 0 10px rgba(255,255,255,0.98), 0 1px 4px rgba(255,255,255,0.95);
 }
 
 /* TESTIMONIALS SLIDER */
