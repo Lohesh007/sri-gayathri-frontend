@@ -1,20 +1,59 @@
 const nodemailer = require("nodemailer");
+const crypto = require("crypto");
+
+const ALLOWED_ORIGINS = new Set([
+  "https://www.srigayathrireligious.com",
+  "https://srigayathrireligious.com",
+  "https://sri-gayathri-fancy-religious.netlify.app",
+]);
 
 exports.handler = async (event) => {
+  const reqOrigin = event.headers?.origin || event.headers?.Origin;
+  const corsOrigin = ALLOWED_ORIGINS.has(reqOrigin)
+    ? reqOrigin
+    : "https://sri-gayathri-fancy-religious.netlify.app";
+
   const headers = {
-    "Access-Control-Allow-Origin": event.headers?.origin === "https://www.srigayathrireligious.com" || event.headers?.origin === "https://srigayathrireligious.com" ? event.headers.origin : "https://sri-gayathri-fancy-religious.netlify.app",
+    "Access-Control-Allow-Origin": corsOrigin,
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
   };
   if (event.httpMethod === "OPTIONS") return { statusCode: 204, headers, body: "" };
   if (event.httpMethod !== "POST") return { statusCode: 405, headers, body: JSON.stringify({ error: "Method Not Allowed" }) };
 
+  let payload;
   try {
-    const payload = JSON.parse(event.body || "{}");
-    const { to, subject, html, secret } = payload;
+    payload = JSON.parse(event.body || "{}");
+  } catch {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: "Invalid JSON payload" }) };
+  }
+
+  try {
+    const { to, subject, html, secret } = payload || {};
     const apiSecret = process.env.EMAIL_API_SECRET;
-    if (!apiSecret || !secret || secret !== apiSecret) return { statusCode: 403, headers, body: JSON.stringify({ error: "Forbidden" }) };
-    if (typeof to !== "string" || to.length > 254 || typeof subject !== "string" || subject.length > 200 || typeof html !== "string" || html.length > 100000) {
+    if (!apiSecret || typeof secret !== "string" || !secret) {
+      return { statusCode: 403, headers, body: JSON.stringify({ error: "Forbidden" }) };
+    }
+    const supplied = Buffer.from(secret, "utf8");
+    const expected = Buffer.from(apiSecret, "utf8");
+    if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+      return { statusCode: 403, headers, body: JSON.stringify({ error: "Forbidden" }) };
+    }
+
+    const cleanTo = typeof to === "string" ? to.trim() : "";
+    const cleanSubject = typeof subject === "string" ? subject.trim() : "";
+    if (
+      !cleanTo ||
+      cleanTo.length > 254 ||
+      /[\r\n,;]/.test(cleanTo) ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanTo) ||
+      !cleanSubject ||
+      cleanSubject.length > 200 ||
+      /[\r\n]/.test(cleanSubject) ||
+      typeof html !== "string" ||
+      !html ||
+      html.length > 100000
+    ) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: "Invalid email payload" }) };
     }
     const emailUser = process.env.EMAIL_USER;
@@ -27,7 +66,12 @@ exports.handler = async (event) => {
       secure: false,
       auth: { user: emailUser, pass: emailPass },
     });
-    await transporter.sendMail({ from: `Sri Gayathri Religious <${emailUser}>`, to, subject, html });
+    await transporter.sendMail({
+      from: `Sri Gayathri Religious <${emailUser}>`,
+      to: cleanTo,
+      subject: cleanSubject,
+      html,
+    });
     return { statusCode: 200, headers, body: JSON.stringify({ message: "Email sent successfully" }) };
   } catch (err) {
     console.error("Netlify email function failed:", err.message);

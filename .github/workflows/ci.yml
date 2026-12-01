@@ -1,0 +1,44 @@
+name: Frontend Security, Lint & Build CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [security-fixes]
+
+jobs:
+  frontend-checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run Netlify email function security tests
+        run: npm run test:functions
+
+      - name: Run React tests
+        env:
+          CI: "true"
+        run: npm test -- --watchAll=false
+
+      - name: Build production bundle
+        env:
+          CI: "true"
+          REACT_APP_RAZORPAY_KEY_ID: rzp_test_ci_placeholder
+        run: npm run build
+
+      - name: Dependency security audit (critical check)
+        run: npm audit --audit-level=critical

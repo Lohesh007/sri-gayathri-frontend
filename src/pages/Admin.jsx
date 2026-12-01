@@ -6,7 +6,7 @@ import { ModalContext } from "../context/ModalContext";
 import { useNavigate } from "react-router-dom";
 
 const Admin = () => {
-  const { user } = useContext(AuthContext);
+  const { user, authLoaded } = useContext(AuthContext);
   const { showAlert, showConfirm } = useContext(ModalContext);
   const navigate = useNavigate();
 
@@ -46,15 +46,8 @@ const Admin = () => {
     description: "",
   });
 
-  const [authChecked, setAuthChecked] = useState(false);
-
   useEffect(() => {
-    const timer = setTimeout(() => setAuthChecked(true), 200);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!authChecked) return;
+    if (!authLoaded) return;
 
     if (!user) return navigate("/login");
     if (!user.isAdmin) {
@@ -69,7 +62,7 @@ const Admin = () => {
 
     fetchProducts();
     fetchCategories();
-  }, [authChecked, user, navigate, showAlert]);
+  }, [authLoaded, user, navigate, showAlert]);
 
   const fetchProducts = async () => {
     try {
@@ -136,7 +129,18 @@ const Admin = () => {
       showAlert({ title: "Image Validation", message: "Choose a JPG, PNG or WebP image smaller than 5 MB.", type: "error" });
       return false;
     }
-    if (form.image && !/^https:\/\//i.test(form.image) && !form.image.startsWith("data:image/")) {
+    if (additionalFiles.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+      showAlert({ title: "Image Validation", message: "All additional images must be JPG, PNG or WebP smaller than 5 MB.", type: "error" });
+      return false;
+    }
+    const extraUrls = form.imagesInput
+      ? form.imagesInput.split(",").map((url) => url.trim()).filter(Boolean)
+      : [];
+    if (extraUrls.some((url) => !/^https:\/\//i.test(url) && !/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(url))) {
+      showAlert({ title: "Image Validation", message: "All additional image URLs must use HTTPS.", type: "error" });
+      return false;
+    }
+    if (form.image && !/^https:\/\//i.test(form.image) && !/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(form.image)) {
       showAlert({ title: "Image Validation", message: "Primary image must be a valid HTTPS image URL.", type: "error" });
       return false;
     }
@@ -321,6 +325,7 @@ const Admin = () => {
       description: "",
     });
     setEditMode(false);
+    setEditId("");
     setImageFile(null);
     setAdditionalFiles([]);
   };
@@ -333,7 +338,7 @@ const Admin = () => {
     return matchSearch && matchCategory && matchSub;
   });
 
-  if (!authChecked) return <div className="admin-loading">Checking administrative privileges...</div>;
+  if (!authLoaded) return <div className="admin-loading">Checking administrative privileges...</div>;
 
   return (
     <div className="admin-dashboard">
@@ -431,7 +436,7 @@ const Admin = () => {
 
           <div className="admin-form-field file-upload-field">
             <label className="admin-field-label">Main Product Image File</label>
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImageFile(e.target.files[0])} className="file-input" />
+            <input type="file" data-testid="main-image-input" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImageFile(e.target.files[0])} className="file-input" />
             <span className="file-help-text">JPG, JPEG or PNG formats supported.</span>
           </div>
 
@@ -439,6 +444,8 @@ const Admin = () => {
             <label className="admin-field-label">Additional Product Image Files (Multiple)</label>
             <input 
               type="file" 
+              data-testid="extra-images-input"
+              accept="image/jpeg,image/png,image/webp"
               multiple 
               onChange={(e) => setAdditionalFiles(Array.from(e.target.files))} 
               className="file-input" 

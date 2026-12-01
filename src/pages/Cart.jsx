@@ -187,8 +187,27 @@ const Cart = () => {
 
           const { orderId, amount } = res.data;
 
+          const razorpayKey = process.env.REACT_APP_RAZORPAY_KEY_ID;
+          if (!razorpayKey) {
+            showAlert({
+              title: "Configuration Error",
+              message: "Payment gateway key is not configured.",
+              type: "error"
+            });
+            return;
+          }
+
+          if (!window.Razorpay) {
+            showAlert({
+              title: "Payment Unavailable",
+              message: "Payment checkout script failed to load. Please refresh and try again.",
+              type: "error"
+            });
+            return;
+          }
+
           const options = {
-            key: process.env.REACT_APP_RAZORPAY_KEY_ID || "rzp_live_TabhXgQW1bkcGx",
+            key: razorpayKey,
             amount: amount * 100, // in paise
             currency: "INR",
             name: "Sri Gayathri Religious",
@@ -208,6 +227,8 @@ const Cart = () => {
                   { headers: { Authorization: `Bearer ${token}` } }
                 );
 
+                setCart([]);
+                setTotal(0);
                 setCartCount(0); // clear cart count on successful placement
                 setConfirmOpen(false);
                 showAlert({
@@ -219,8 +240,8 @@ const Cart = () => {
               } catch (verifyErr) {
                 console.error("Order placement/verification error:", verifyErr);
                 showAlert({
-                  title: "Verification Failed",
-                  message: "Payment verification failed! Please contact support.",
+                  title: "Order Processing Issue",
+                  message: verifyErr.response?.data?.message || "Payment verification failed! Please contact support.",
                   type: "error"
                 });
               }
@@ -234,7 +255,7 @@ const Cart = () => {
           console.error("Razorpay order creation failed:", err);
           showAlert({
             title: "Payment Error",
-            message: "Payment Failed",
+            message: err.response?.data?.message || "Payment Failed",
             type: "error"
           });
         }

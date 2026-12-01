@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import "../styles/admin-orders.css";
 
 export default function AdminOrders() {
-  const { user } = useContext(AuthContext);
+  const { user, authLoaded } = useContext(AuthContext);
   const { showAlert, showConfirm } = useContext(ModalContext);
   const navigate = useNavigate();
 
@@ -35,6 +35,7 @@ export default function AdminOrders() {
 
   // Redirect if NOT admin
   useEffect(() => {
+    if (!authLoaded) return;
     if (!user) return navigate("/login");
     if (!user.isAdmin) {
       showAlert({
@@ -46,7 +47,7 @@ export default function AdminOrders() {
       return;
     }
     fetchOrders();
-  }, [user, navigate, showAlert, fetchOrders]);
+  }, [authLoaded, user, navigate, showAlert, fetchOrders]);
 
   const updateStatus = async (orderId, status) => {
     try {
@@ -63,7 +64,7 @@ export default function AdminOrders() {
     } catch (err) {
       showAlert({
         title: "Update Error",
-        message: "Failed to update order status.",
+        message: err.response?.data?.message || "Failed to update order status.",
         type: "error"
       });
     } finally {
@@ -108,6 +109,8 @@ export default function AdminOrders() {
             <option>Shipped</option>
             <option>Delivered</option>
             <option>Cancelled</option>
+            <option>StockIssue</option>
+            <option>PaymentMismatch</option>
           </select>
 
           <input
@@ -188,10 +191,17 @@ export default function AdminOrders() {
                       disabled={savingId === o._id || o.status === "Cancelled" || o.status === "Delivered"}
                       onChange={(e) => handleStatusChange(o._id, e.target.value, o.status)}
                     >
-                      <option>Pending</option>
-                      <option>Processing</option>
-                      <option>Shipped</option>
-                      <option>Delivered</option>
+                      {(o.status === "StockIssue" || o.status === "PaymentMismatch") && (
+                        <option value={o.status}>{o.status} (Review)</option>
+                      )}
+                      {o.status !== "StockIssue" && o.status !== "PaymentMismatch" && (
+                        <>
+                          <option>Pending</option>
+                          <option>Processing</option>
+                          <option>Shipped</option>
+                          <option>Delivered</option>
+                        </>
+                      )}
                       <option>Cancelled</option>
                     </select>
                   </td>
