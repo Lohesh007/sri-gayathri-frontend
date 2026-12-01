@@ -21,8 +21,8 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
-    "test:functions": "node --test netlify/functions/*.test.js",
-    "lint": "eslint src netlify/functions/send-email.js",
+    "test:functions": "node --test tests/*.test.js",
+    "lint": "eslint src netlify/functions/send-email.js tests/send-email.test.js",
     "eject": "react-scripts eject"
   },
   "jest": {

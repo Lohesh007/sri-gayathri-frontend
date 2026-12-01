@@ -1,7 +1,7 @@
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const nodemailer = require("nodemailer");
-const { handler } = require("./send-email");
+const { handler } = require("../netlify/functions/send-email");
 
 describe("Netlify send-email function security", () => {
   test("handles CORS preflight for store domain and rejects unauthorized origin fallback cleanly", async () => {
