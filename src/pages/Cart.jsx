@@ -6,6 +6,25 @@ import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import "../styles/cart.css";
 
+export const isPreviewHostname = (
+  hostname = typeof window !== "undefined" ? window.location.hostname : ""
+) => {
+  const host = String(hostname || "").trim().toLowerCase();
+  if (!host) return false;
+  if (host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host === "::1") {
+    return true;
+  }
+  if (host.endsWith(".netlify.live")) {
+    return true;
+  }
+  // Netlify deploy previews, branch deploys, and permalinks use "<context>--<site>.netlify.app",
+  // while the primary Netlify production domain "<site>.netlify.app" has no "--".
+  if (host.endsWith(".netlify.app") && host.includes("--")) {
+    return true;
+  }
+  return host.startsWith("deploy-preview-") || host.startsWith("preview.") || host.startsWith("staging.");
+};
+
 const Cart = () => {
   const [cart, setCart] = useState([]);
   const [total, setTotal] = useState(0);
@@ -179,19 +198,23 @@ const Cart = () => {
       confirmText: "Yes, Pay Now",
       onConfirm: async () => {
         try {
-          const res = await API.post(
-            "/payment/create-order",
-            { deliveryInstructions },
-            { headers: { Authorization: `Bearer ${token}` } }
-          );
-
-          const { orderId, amount } = res.data;
-
-          const razorpayKey = process.env.REACT_APP_RAZORPAY_KEY_ID;
+          const razorpayKey = process.env.REACT_APP_RAZORPAY_KEY_ID?.trim();
           if (!razorpayKey) {
             showAlert({
               title: "Configuration Error",
               message: "Payment gateway key is not configured.",
+              type: "error"
+            });
+            return;
+          }
+
+          if (
+            isPreviewHostname(window.location.hostname) &&
+            razorpayKey.toLowerCase().startsWith("rzp_live_")
+          ) {
+            showAlert({
+              title: "Live Payment Blocked",
+              message: "Live Razorpay payments are disabled on preview environments. Please use a Razorpay test key (rzp_test_*) with a staging backend.",
               type: "error"
             });
             return;
@@ -205,6 +228,14 @@ const Cart = () => {
             });
             return;
           }
+
+          const res = await API.post(
+            "/payment/create-order",
+            { deliveryInstructions },
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+
+          const { orderId, amount } = res.data;
 
           const options = {
             key: razorpayKey,

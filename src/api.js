@@ -1,9 +1,19 @@
 import axios from "axios";
 
-const API = axios.create({
-  baseURL: window.location.hostname === "localhost"
+export const getApiBaseUrl = (
+  hostname = typeof window !== "undefined" ? window.location.hostname : ""
+) => {
+  const configuredUrl = process.env.REACT_APP_API_URL?.trim();
+  if (configuredUrl) {
+    return configuredUrl;
+  }
+  return hostname === "localhost"
     ? "http://localhost:5000/api"
-    : "https://sri-gayathri-backend.onrender.com/api",
+    : "https://sri-gayathri-backend.onrender.com/api";
+};
+
+const API = axios.create({
+  baseURL: getApiBaseUrl(),
   timeout: 30000,
   withCredentials: true,
 });

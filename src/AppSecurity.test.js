@@ -7,7 +7,7 @@ import { ModalProvider } from "./context/ModalContext";
 import Login from "./pages/Login";
 import Products from "./pages/Products";
 import ProductDetails from "./pages/ProductDetails";
-import Cart from "./pages/Cart";
+import Cart, { isPreviewHostname } from "./pages/Cart";
 import Orders from "./pages/Orders";
 import Admin from "./pages/Admin";
 import Home from "./pages/Home";
@@ -359,4 +359,120 @@ test("Home and Navbar preserve category cards, category photo order, and navigat
   expect(screen.getByRole("heading", { name: /^Cross$/i })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: /^Keychain$/i })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: /^Others$/i })).toBeInTheDocument();
+});
+
+describe("Cart checkout initialization safety guards", () => {
+  const originalLocation = window.location;
+
+  const setMockHostname = (hostname) => {
+    delete window.location;
+    window.location = { ...originalLocation, hostname };
+  };
+
+  const renderCartAndTriggerCheckout = async () => {
+    sessionStorage.setItem("token", "session-tok");
+    API.get.mockImplementation((url) => {
+      if (url === "/cart") {
+        return Promise.resolve({
+          data: {
+            items: [
+              {
+                _id: "c1",
+                productId: { _id: "p1", stock: 5, price: 250 },
+                name: "Cross Pendant",
+                price: 250,
+                quantity: 2,
+                image: "https://res.cloudinary.com/demo/image/upload/cross.jpg",
+              },
+            ],
+          },
+        });
+      }
+      if (url === "/users/profile") {
+        return Promise.resolve({
+          data: { username: "Buyer", mobile: "9876543210", address: "Beach Road, Velankanni" },
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    renderWithProviders(<Cart />, { authValue: { setCartCount: jest.fn() } });
+    expect(await screen.findByText("Cross Pendant")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Proceed to Checkout/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Confirm & Pay/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Yes, Pay Now/i }));
+  };
+
+  afterEach(() => {
+    window.location = originalLocation;
+    delete window.Razorpay;
+  });
+
+  test("identifies Netlify preview/branch hosts while keeping production domains intact", () => {
+    expect(isPreviewHostname("deploy-preview-1--sri-gayathri-fancy-religious.netlify.app")).toBe(true);
+    expect(isPreviewHostname("security-fixes--sri-gayathri-fancy-religious.netlify.app")).toBe(true);
+    expect(isPreviewHostname("localhost")).toBe(true);
+    expect(isPreviewHostname("www.srigayathrireligious.com")).toBe(false);
+    expect(isPreviewHostname("srigayathrireligious.com")).toBe(false);
+    expect(isPreviewHostname("sri-gayathri-fancy-religious.netlify.app")).toBe(false);
+  });
+
+  test("missing Razorpay key does not create a backend order", async () => {
+    delete process.env.REACT_APP_RAZORPAY_KEY_ID;
+    window.Razorpay = jest.fn();
+
+    await renderCartAndTriggerCheckout();
+
+    expect(await screen.findByText(/Payment gateway key is not configured\./i)).toBeInTheDocument();
+    expect(API.post).not.toHaveBeenCalledWith("/payment/create-order", expect.anything(), expect.anything());
+  });
+
+  test("missing Razorpay SDK does not create a backend order", async () => {
+    process.env.REACT_APP_RAZORPAY_KEY_ID = "rzp_test_mock_key";
+    delete window.Razorpay;
+
+    await renderCartAndTriggerCheckout();
+
+    expect(await screen.findByText(/Payment checkout script failed to load/i)).toBeInTheDocument();
+    expect(API.post).not.toHaveBeenCalledWith("/payment/create-order", expect.anything(), expect.anything());
+  });
+
+  test("preview host with rzp_live_ key is blocked before creating backend order", async () => {
+    setMockHostname("deploy-preview-1--sri-gayathri-fancy-religious.netlify.app");
+    process.env.REACT_APP_RAZORPAY_KEY_ID = "rzp_live_blocked_preview_sentinel";
+    window.Razorpay = jest.fn();
+
+    await renderCartAndTriggerCheckout();
+
+    expect(await screen.findByText(/Live Razorpay payments are disabled on preview environments/i)).toBeInTheDocument();
+    expect(API.post).not.toHaveBeenCalled();
+    expect(window.Razorpay).not.toHaveBeenCalled();
+  });
+
+  test("preview host with rzp_test_ key proceeds to mocked checkout initialization without real payment", async () => {
+    setMockHostname("deploy-preview-1--sri-gayathri-fancy-religious.netlify.app");
+    process.env.REACT_APP_RAZORPAY_KEY_ID = "rzp_test_preview_mock_key";
+
+    let initializedOptions = null;
+    const mockOpen = jest.fn();
+    window.Razorpay = function MockRazorpay(opts) {
+      initializedOptions = opts;
+      this.open = mockOpen;
+    };
+
+    API.post.mockResolvedValueOnce({ data: { orderId: "rzp_order_preview_1", amount: 500 } });
+
+    await renderCartAndTriggerCheckout();
+
+    await waitFor(() => expect(API.post).toHaveBeenCalledWith(
+      "/payment/create-order",
+      { deliveryInstructions: "" },
+      expect.any(Object)
+    ));
+    await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(1));
+    expect(initializedOptions.key).toBe("rzp_test_preview_mock_key");
+    expect(initializedOptions.order_id).toBe("rzp_order_preview_1");
+    expect(API.post).not.toHaveBeenCalledWith("/orders/place", expect.anything(), expect.anything());
+  });
 });

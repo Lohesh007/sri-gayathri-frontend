@@ -28,8 +28,8 @@ export const ModalProvider = ({ children }) => {
       confirmText,
       cancelText: null, // setting to null indicates Alert mode (no cancel button)
       onConfirm: () => {
-        if (onConfirm) onConfirm();
         closeModal();
+        if (onConfirm) onConfirm();
       },
       onCancel: null,
     });
@@ -52,12 +52,12 @@ export const ModalProvider = ({ children }) => {
       confirmText,
       cancelText,
       onConfirm: () => {
-        if (onConfirm) onConfirm();
         closeModal();
+        if (onConfirm) onConfirm();
       },
       onCancel: () => {
-        if (onCancel) onCancel();
         closeModal();
+        if (onCancel) onCancel();
       },
     });
   };
