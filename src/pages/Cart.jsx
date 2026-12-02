@@ -1,5 +1,5 @@
 // src/pages/Cart.jsx
-import React, { useEffect, useState, useContext } from "react";
+import React, { useEffect, useState, useContext, useRef } from "react";
 import API from "../api";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
@@ -32,6 +32,13 @@ const Cart = () => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
+  const [isPaying, setIsPaying] = useState(false);
+  const payLockRef = useRef(false);
+
+  const releasePayLock = () => {
+    payLockRef.current = false;
+    setIsPaying(false);
+  };
 
   const navigate = useNavigate();
   const token = localStorage.getItem("token") || sessionStorage.getItem("token");
@@ -191,12 +198,15 @@ const Cart = () => {
 
   // Pay Now
   const payNow = async () => {
+    if (payLockRef.current || isPaying) return;
+
     showConfirm({
       title: "Confirm Order & Pay",
       message: `Are you sure you want to place this order and proceed to payment of ₹${total}?`,
       type: "info",
       confirmText: "Yes, Pay Now",
       onConfirm: async () => {
+        if (payLockRef.current) return;
         try {
           const razorpayKey = process.env.REACT_APP_RAZORPAY_KEY_ID?.trim();
           if (!razorpayKey) {
@@ -229,6 +239,9 @@ const Cart = () => {
             return;
           }
 
+          payLockRef.current = true;
+          setIsPaying(true);
+
           const res = await API.post(
             "/payment/create-order",
             { deliveryInstructions },
@@ -244,6 +257,9 @@ const Cart = () => {
             name: "Sri Gayathri Religious",
             description: "Checkout Payment",
             order_id: orderId,
+            modal: {
+              ondismiss: releasePayLock,
+            },
 
             handler: async (response) => {
               try {
@@ -275,6 +291,8 @@ const Cart = () => {
                   message: verifyErr.response?.data?.message || "Payment verification failed! Please contact support.",
                   type: "error"
                 });
+              } finally {
+                releasePayLock();
               }
             },
 
@@ -283,6 +301,7 @@ const Cart = () => {
 
           new window.Razorpay(options).open();
         } catch (err) {
+          releasePayLock();
           console.error("Razorpay order creation failed:", err);
           showAlert({
             title: "Payment Error",
@@ -402,8 +421,12 @@ const Cart = () => {
                 </h3>
 
                 <div className="confirm-actions">
-                  <button className="checkout-modal-btn gold" onClick={payNow}>
-                    ✔ Confirm & Pay
+                  <button
+                    className="checkout-modal-btn gold"
+                    onClick={payNow}
+                    disabled={isPaying}
+                  >
+                    {isPaying ? "Processing..." : "✔ Confirm & Pay"}
                   </button>
 
                   <button className="checkout-modal-btn purple" onClick={() => setEditing(true)}>

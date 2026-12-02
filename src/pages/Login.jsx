@@ -46,7 +46,7 @@ const Login = () => {
       setLoading(true);
       setMessage("Logging in...");
 
-      const res = await API.post("/users/login", form);
+      const res = await API.post("/users/login", { ...form, rememberMe });
 
       if (res.data.user?.isVerified === false) {
         setMessage("Please verify your email before logging in.");

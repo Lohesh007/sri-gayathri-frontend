@@ -1,5 +1,7 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import fs from "fs";
+import path from "path";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import API from "./api";
 import { AuthProvider, AuthContext } from "./context/AuthContext";
@@ -98,6 +100,10 @@ test("Login stores token in sessionStorage when Remember Me is unchecked and cle
   await waitFor(() => {
     expect(sessionStorage.getItem("token")).toBe("new-session-jwt");
   });
+  expect(API.post).toHaveBeenCalledWith(
+    "/users/login",
+    expect.objectContaining({ rememberMe: false })
+  );
   expect(localStorage.getItem("token")).toBeNull();
   expect(localStorage.getItem("rememberMe")).toBe("false");
   expect(mockNavigate).toHaveBeenCalledWith("/");
@@ -475,4 +481,78 @@ describe("Cart checkout initialization safety guards", () => {
     expect(initializedOptions.order_id).toBe("rzp_order_preview_1");
     expect(API.post).not.toHaveBeenCalledWith("/orders/place", expect.anything(), expect.anything());
   });
+
+  test("prevents duplicate /payment/create-order calls while payment initialization is in flight and unlocks on dismiss", async () => {
+    setMockHostname("deploy-preview-1--sri-gayathri-fancy-religious.netlify.app");
+    process.env.REACT_APP_RAZORPAY_KEY_ID = "rzp_test_preview_mock_key";
+
+    let resolveOrder;
+    API.post.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveOrder = resolve; })
+    );
+
+    let capturedOptions = null;
+    window.Razorpay = function MockRazorpay(opts) {
+      capturedOptions = opts;
+      this.open = jest.fn();
+    };
+
+    await renderCartAndTriggerCheckout();
+
+    const confirmBtn = screen.getByRole("button", { name: /Processing\.\.\./i });
+    expect(confirmBtn).toBeDisabled();
+    fireEvent.click(confirmBtn);
+    expect(API.post).toHaveBeenCalledTimes(1);
+
+    resolveOrder({ data: { orderId: "rzp_order_lock_1", amount: 500 } });
+    await waitFor(() => expect(capturedOptions?.order_id).toBe("rzp_order_lock_1"));
+
+    act(() => {
+      capturedOptions.modal.ondismiss();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Confirm & Pay/i })).toBeEnabled();
+    });
+  });
+
+  test("releases checkout lock when /payment/create-order fails and allows retry on second attempt", async () => {
+    setMockHostname("deploy-preview-1--sri-gayathri-fancy-religious.netlify.app");
+    process.env.REACT_APP_RAZORPAY_KEY_ID = "rzp_test_preview_mock_key";
+
+    const mockOpen = jest.fn();
+    let initializedOptions = null;
+    window.Razorpay = function MockRazorpay(opts) {
+      initializedOptions = opts;
+      this.open = mockOpen;
+    };
+
+    API.post
+      .mockRejectedValueOnce({ response: { data: { message: "Temporary gateway timeout" } } })
+      .mockResolvedValueOnce({ data: { orderId: "rzp_order_retry_2", amount: 500 } });
+
+    await renderCartAndTriggerCheckout();
+
+    expect(await screen.findByText(/Temporary gateway timeout/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^OK$/i }));
+
+    const retryBtn = screen.getByRole("button", { name: /Confirm & Pay/i });
+    expect(retryBtn).toBeEnabled();
+
+    fireEvent.click(retryBtn);
+    fireEvent.click(screen.getByRole("button", { name: /Yes, Pay Now/i }));
+
+    await waitFor(() => expect(API.post).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(1));
+    expect(initializedOptions.order_id).toBe("rzp_order_retry_2");
+    expect(API.post).not.toHaveBeenCalledWith("/orders/place", expect.anything(), expect.anything());
+  });
+});
+
+test("public/_headers defines safe Netlify HTTP security headers", () => {
+  const headersContent = fs.readFileSync(path.join(process.cwd(), "public/_headers"), "utf8");
+  expect(headersContent).toMatch(/X-Frame-Options:\s*SAMEORIGIN/);
+  expect(headersContent).toMatch(/X-Content-Type-Options:\s*nosniff/);
+  expect(headersContent).toMatch(/Referrer-Policy:\s*strict-origin-when-cross-origin/);
+  expect(headersContent).toMatch(/Strict-Transport-Security:\s*max-age=31536000\b/);
+  expect(headersContent).not.toMatch(/includeSubDomains/i);
 });
