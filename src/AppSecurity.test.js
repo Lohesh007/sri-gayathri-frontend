@@ -555,4 +555,11 @@ test("public/_headers defines safe Netlify HTTP security headers", () => {
   expect(headersContent).toMatch(/Referrer-Policy:\s*strict-origin-when-cross-origin/);
   expect(headersContent).toMatch(/Strict-Transport-Security:\s*max-age=31536000\b/);
   expect(headersContent).not.toMatch(/includeSubDomains/i);
+  expect(headersContent).toMatch(/Content-Security-Policy-Report-Only:/);
+  expect(headersContent).not.toMatch(/^\s*Content-Security-Policy:/m);
+  expect(headersContent).toMatch(/https:\/\/checkout\.razorpay\.com/);
+  expect(headersContent).toMatch(/https:\/\/api\.cloudinary\.com/);
+  expect(headersContent).toMatch(/https:\/\/api\.emailjs\.com/);
+  expect(headersContent).toMatch(/https:\/\/fonts\.googleapis\.com/);
+  expect(headersContent).toMatch(/https:\/\/fonts\.gstatic\.com/);
 });
