@@ -562,4 +562,7 @@ test("public/_headers defines safe Netlify HTTP security headers", () => {
   expect(headersContent).toMatch(/https:\/\/api\.emailjs\.com/);
   expect(headersContent).toMatch(/https:\/\/fonts\.googleapis\.com/);
   expect(headersContent).toMatch(/https:\/\/fonts\.gstatic\.com/);
+  expect(headersContent).toMatch(/https:\/\/www\.google\.com\/recaptcha\//);
+  expect(headersContent).toMatch(/https:\/\/www\.gstatic\.com\/recaptcha\//);
+  expect(headersContent).toMatch(/https:\/\/recaptcha\.google\.com\/recaptcha\//);
 });

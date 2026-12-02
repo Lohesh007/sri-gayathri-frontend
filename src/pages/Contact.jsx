@@ -1,6 +1,7 @@
 // src/pages/Contact.jsx
 import React, { useState, useContext, useRef } from "react";
 import { ModalContext } from "../context/ModalContext";
+import ReCaptchaCheckbox from "../components/ReCaptchaCheckbox";
 import "../styles/AboutContact.css";
 import emailjs from "@emailjs/browser";
 
@@ -20,6 +21,8 @@ export const CONTACT_STORAGE_KEY = "contact_submit_timestamps";
 const EMAILJS_SERVICE_ID = process.env.REACT_APP_EMAILJS_SERVICE_ID?.trim() || "service_cl5hd1o";
 const EMAILJS_TEMPLATE_ID = process.env.REACT_APP_EMAILJS_TEMPLATE_ID?.trim() || "template_ip6lsba";
 const EMAILJS_PUBLIC_KEY = process.env.REACT_APP_EMAILJS_PUBLIC_KEY?.trim() || "x4iB2upm4eKk0uIAR";
+
+const getRecaptchaSiteKey = () => process.env.REACT_APP_RECAPTCHA_SITE_KEY?.trim() || "";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -74,8 +77,16 @@ const Contact = () => {
     message: "",
   });
   const [honeypot, setHoneypot] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaResetTrigger, setCaptchaResetTrigger] = useState(0);
   const [sending, setSending] = useState(false);
   const inFlightRef = useRef(false);
+  const recaptchaSiteKey = getRecaptchaSiteKey();
+
+  const resetCaptcha = () => {
+    setCaptchaToken("");
+    setCaptchaResetTrigger((n) => n + 1);
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -85,6 +96,7 @@ const Contact = () => {
     if (honeypot.trim()) {
       setForm({ name: "", email: "", message: "" });
       setHoneypot("");
+      resetCaptcha();
       showAlert({
         title: "Message Sent! ✉️",
         message: "Thank you for reaching out! We have successfully received your inquiry and will get back to you shortly.",
@@ -123,6 +135,24 @@ const Contact = () => {
       return;
     }
 
+    if (!recaptchaSiteKey) {
+      showAlert({
+        title: "Security Verification Unavailable",
+        message: "Contact form CAPTCHA is not configured. Please reach us directly via WhatsApp or phone.",
+        type: "error",
+      });
+      return;
+    }
+
+    if (!captchaToken) {
+      showAlert({
+        title: "Verification Required",
+        message: "Please complete the \"I'm not a robot\" CAPTCHA verification before sending your message.",
+        type: "warning",
+      });
+      return;
+    }
+
     inFlightRef.current = true;
     setSending(true);
 
@@ -130,6 +160,7 @@ const Contact = () => {
       from_name: form.name.trim(),
       from_email: form.email.trim(),
       message: form.message.trim(),
+      "g-recaptcha-response": captchaToken,
     };
 
     emailjs
@@ -144,6 +175,7 @@ const Contact = () => {
           inFlightRef.current = false;
           setSending(false);
           recordSubmission(Date.now());
+          resetCaptcha();
           showAlert({
             title: "Message Sent! ✉️",
             message: "Thank you for reaching out! We have successfully received your inquiry and will get back to you shortly.",
@@ -155,6 +187,7 @@ const Contact = () => {
           console.error("EmailJS Error:", error);
           inFlightRef.current = false;
           setSending(false);
+          resetCaptcha();
           showAlert({
             title: "Send Failed",
             message: "Failed to send your message. Please check your internet connection or reach us directly via WhatsApp / Phone Call.",
@@ -273,6 +306,21 @@ const Contact = () => {
               <small style={{ color: "#666", textAlign: "right", display: "block", marginTop: "-8px", marginBottom: "10px" }}>
                 {form.message.length}/{CONTACT_LIMITS.messageMax}
               </small>
+
+              <ReCaptchaCheckbox
+                siteKey={recaptchaSiteKey}
+                resetTrigger={captchaResetTrigger}
+                onVerify={(token) => setCaptchaToken(token || "")}
+                onExpire={() => setCaptchaToken("")}
+                onError={() => {
+                  setCaptchaToken("");
+                  showAlert({
+                    title: "CAPTCHA Error",
+                    message: "Unable to load CAPTCHA verification. Please refresh the page and try again.",
+                    type: "error",
+                  });
+                }}
+              />
 
               <button type="submit" className="submit-btn" disabled={sending}>
                 {sending ? "Sending message..." : "Send Message"}
