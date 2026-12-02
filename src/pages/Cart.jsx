@@ -1,10 +1,29 @@
 // src/pages/Cart.jsx
-import React, { useEffect, useState, useContext } from "react";
+import React, { useEffect, useState, useContext, useRef } from "react";
 import API from "../api";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import "../styles/cart.css";
+
+export const isPreviewHostname = (
+  hostname = typeof window !== "undefined" ? window.location.hostname : ""
+) => {
+  const host = String(hostname || "").trim().toLowerCase();
+  if (!host) return false;
+  if (host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host === "::1") {
+    return true;
+  }
+  if (host.endsWith(".netlify.live")) {
+    return true;
+  }
+  // Netlify deploy previews, branch deploys, and permalinks use "<context>--<site>.netlify.app",
+  // while the primary Netlify production domain "<site>.netlify.app" has no "--".
+  if (host.endsWith(".netlify.app") && host.includes("--")) {
+    return true;
+  }
+  return host.startsWith("deploy-preview-") || host.startsWith("preview.") || host.startsWith("staging.");
+};
 
 const Cart = () => {
   const [cart, setCart] = useState([]);
@@ -13,9 +32,16 @@ const Cart = () => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
+  const [isPaying, setIsPaying] = useState(false);
+  const payLockRef = useRef(false);
+
+  const releasePayLock = () => {
+    payLockRef.current = false;
+    setIsPaying(false);
+  };
 
   const navigate = useNavigate();
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem("token") || sessionStorage.getItem("token");
   const { setCartCount } = useContext(AuthContext);
   const { showAlert, showConfirm } = useContext(ModalContext);
 
@@ -172,13 +198,50 @@ const Cart = () => {
 
   // Pay Now
   const payNow = async () => {
+    if (payLockRef.current || isPaying) return;
+
     showConfirm({
       title: "Confirm Order & Pay",
       message: `Are you sure you want to place this order and proceed to payment of ₹${total}?`,
       type: "info",
       confirmText: "Yes, Pay Now",
       onConfirm: async () => {
+        if (payLockRef.current) return;
         try {
+          const razorpayKey = process.env.REACT_APP_RAZORPAY_KEY_ID?.trim();
+          if (!razorpayKey) {
+            showAlert({
+              title: "Configuration Error",
+              message: "Payment gateway key is not configured.",
+              type: "error"
+            });
+            return;
+          }
+
+          if (
+            isPreviewHostname(window.location.hostname) &&
+            razorpayKey.toLowerCase().startsWith("rzp_live_")
+          ) {
+            showAlert({
+              title: "Live Payment Blocked",
+              message: "Live Razorpay payments are disabled on preview environments. Please use a Razorpay test key (rzp_test_*) with a staging backend.",
+              type: "error"
+            });
+            return;
+          }
+
+          if (!window.Razorpay) {
+            showAlert({
+              title: "Payment Unavailable",
+              message: "Payment checkout script failed to load. Please refresh and try again.",
+              type: "error"
+            });
+            return;
+          }
+
+          payLockRef.current = true;
+          setIsPaying(true);
+
           const res = await API.post(
             "/payment/create-order",
             { deliveryInstructions },
@@ -188,12 +251,15 @@ const Cart = () => {
           const { orderId, amount } = res.data;
 
           const options = {
-            key: process.env.REACT_APP_RAZORPAY_KEY_ID || "rzp_live_TabhXgQW1bkcGx",
+            key: razorpayKey,
             amount: amount * 100, // in paise
             currency: "INR",
             name: "Sri Gayathri Religious",
             description: "Checkout Payment",
             order_id: orderId,
+            modal: {
+              ondismiss: releasePayLock,
+            },
 
             handler: async (response) => {
               try {
@@ -208,6 +274,8 @@ const Cart = () => {
                   { headers: { Authorization: `Bearer ${token}` } }
                 );
 
+                setCart([]);
+                setTotal(0);
                 setCartCount(0); // clear cart count on successful placement
                 setConfirmOpen(false);
                 showAlert({
@@ -219,10 +287,12 @@ const Cart = () => {
               } catch (verifyErr) {
                 console.error("Order placement/verification error:", verifyErr);
                 showAlert({
-                  title: "Verification Failed",
-                  message: "Payment verification failed! Please contact support.",
+                  title: "Order Processing Issue",
+                  message: verifyErr.response?.data?.message || "Payment verification failed! Please contact support.",
                   type: "error"
                 });
+              } finally {
+                releasePayLock();
               }
             },
 
@@ -231,10 +301,11 @@ const Cart = () => {
 
           new window.Razorpay(options).open();
         } catch (err) {
+          releasePayLock();
           console.error("Razorpay order creation failed:", err);
           showAlert({
             title: "Payment Error",
-            message: "Payment Failed",
+            message: err.response?.data?.message || "Payment Failed",
             type: "error"
           });
         }
@@ -350,8 +421,12 @@ const Cart = () => {
                 </h3>
 
                 <div className="confirm-actions">
-                  <button className="checkout-modal-btn gold" onClick={payNow}>
-                    ✔ Confirm & Pay
+                  <button
+                    className="checkout-modal-btn gold"
+                    onClick={payNow}
+                    disabled={isPaying}
+                  >
+                    {isPaying ? "Processing..." : "✔ Confirm & Pay"}
                   </button>
 
                   <button className="checkout-modal-btn purple" onClick={() => setEditing(true)}>

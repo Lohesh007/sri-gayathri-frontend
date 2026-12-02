@@ -295,7 +295,8 @@
 
 .submit-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(94, 0, 153, 0.35);
+  box-shadow: 0 7px 24px rgba(90, 11, 160, 0.55);
+  background: linear-gradient(135deg, #7a0dcc 0%, #9b1dcc 100%);
 }
 
 .status-message {
@@ -423,5 +424,3 @@
   align-items: center;
   width: 100%;
 }
-
-

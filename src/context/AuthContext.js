@@ -34,6 +34,8 @@ export const AuthProvider = ({ children }) => {
         if (res.data) {
           setUser(res.data);
           setToken(localToken);
+          const targetStorage = localStorage.getItem("token") ? localStorage : sessionStorage;
+          targetStorage.setItem("user", JSON.stringify(res.data));
         } else {
           setUser(null);
           setToken(null);
@@ -57,6 +59,11 @@ export const AuthProvider = ({ children }) => {
   const login = (userData, jwtToken, rememberMe = true) => {
     setUser(userData);
     setToken(jwtToken);
+
+    localStorage.removeItem("user");
+    localStorage.removeItem("token");
+    sessionStorage.removeItem("user");
+    sessionStorage.removeItem("token");
 
     const storage = rememberMe ? localStorage : sessionStorage;
     storage.setItem("user", JSON.stringify(userData));

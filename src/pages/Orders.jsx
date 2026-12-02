@@ -6,7 +6,7 @@ import "../styles/ecommerce.css";
 import "../styles/orders.css";
 
 const Orders = () => {
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem("token") || sessionStorage.getItem("token");
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const { showAlert, showConfirm } = useContext(ModalContext);
@@ -53,7 +53,7 @@ const Orders = () => {
           console.error(err);
           showAlert({
             title: "Error",
-            message: "Cannot cancel this order.",
+            message: err.response?.data?.message || "Cannot cancel this order.",
             type: "error"
           });
         }
@@ -133,6 +133,10 @@ const Orders = () => {
         return <span className="status processing">⏳ Processing</span>;
       case "Cancelled":
         return <span className="status cancelled">❌ Cancelled</span>;
+      case "StockIssue":
+      case "PaymentMismatch":
+      case "ProcessingPayment":
+        return <span className="status cancelled">Needs Support Review</span>;
       default:
         return <span className="status placed">✔ Order Placed</span>;
     }
@@ -146,6 +150,17 @@ const Orders = () => {
           <div className="timeline-step completed active cancelled">
             <div className="step-dot" />
             <span className="step-text">Order Cancelled</span>
+          </div>
+        </div>
+      );
+    }
+
+    if (status === "StockIssue" || status === "PaymentMismatch" || status === "ProcessingPayment") {
+      return (
+        <div className="order-timeline cancelled">
+          <div className="timeline-step completed active cancelled">
+            <div className="step-dot" />
+            <span className="step-text">Payment Received — Manual Support Review ({status})</span>
           </div>
         </div>
       );

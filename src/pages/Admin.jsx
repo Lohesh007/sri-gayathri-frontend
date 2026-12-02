@@ -6,7 +6,7 @@ import { ModalContext } from "../context/ModalContext";
 import { useNavigate } from "react-router-dom";
 
 const Admin = () => {
-  const { user } = useContext(AuthContext);
+  const { user, authLoaded } = useContext(AuthContext);
   const { showAlert, showConfirm } = useContext(ModalContext);
   const navigate = useNavigate();
 
@@ -46,15 +46,8 @@ const Admin = () => {
     description: "",
   });
 
-  const [authChecked, setAuthChecked] = useState(false);
-
   useEffect(() => {
-    const timer = setTimeout(() => setAuthChecked(true), 200);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!authChecked) return;
+    if (!authLoaded) return;
 
     if (!user) return navigate("/login");
     if (!user.isAdmin) {
@@ -69,7 +62,7 @@ const Admin = () => {
 
     fetchProducts();
     fetchCategories();
-  }, [authChecked, user, navigate, showAlert]);
+  }, [authLoaded, user, navigate, showAlert]);
 
   const fetchProducts = async () => {
     try {
@@ -132,36 +125,64 @@ const Admin = () => {
       showAlert({ title: "Validation Error", message: "Please select a primary product image file to upload", type: "error" });
       return false;
     }
+    if (imageFile && (!["image/jpeg", "image/png", "image/webp"].includes(imageFile.type) || imageFile.size > 5 * 1024 * 1024)) {
+      showAlert({ title: "Image Validation", message: "Choose a JPG, PNG or WebP image smaller than 5 MB.", type: "error" });
+      return false;
+    }
+    if (additionalFiles.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+      showAlert({ title: "Image Validation", message: "All additional images must be JPG, PNG or WebP smaller than 5 MB.", type: "error" });
+      return false;
+    }
+    const extraUrls = form.imagesInput
+      ? form.imagesInput.split(",").map((url) => url.trim()).filter(Boolean)
+      : [];
+    if (extraUrls.some((url) => !/^https:\/\//i.test(url) && !/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(url))) {
+      showAlert({ title: "Image Validation", message: "All additional image URLs must use HTTPS.", type: "error" });
+      return false;
+    }
+    if (form.image && !/^https:\/\//i.test(form.image) && !/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(form.image)) {
+      showAlert({ title: "Image Validation", message: "Primary image must be a valid HTTPS image URL.", type: "error" });
+      return false;
+    }
     return true;
-  };
-
-  const fileToBase64 = (file) => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = (error) => reject(error);
-    });
   };
 
   const uploadSingleFile = async (file) => {
     if (!file) return null;
-    const data = new FormData();
-    data.append("file", file);
-    data.append("upload_preset", "ecommerce_images");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size <= 0 || file.size > 5 * 1024 * 1024) {
+      throw new Error("Choose a JPG, PNG or WebP image smaller than 5 MB.");
+    }
 
     try {
-      const res = await fetch("https://api.cloudinary.com/v1_1/dontth6xt/image/upload", {
+      const sigRes = await API.post("/products/upload-signature", {
+        fileType: file.type,
+        fileSize: file.size,
+      });
+      const { signature, timestamp, apiKey, cloudName, folder, allowed_formats } = sigRes.data || {};
+      if (!signature || !timestamp || !apiKey || !cloudName) {
+        throw new Error("Server failed to authorize image upload.");
+      }
+
+      const data = new FormData();
+      data.append("file", file);
+      data.append("api_key", apiKey);
+      data.append("timestamp", String(timestamp));
+      data.append("signature", signature);
+      if (folder) data.append("folder", folder);
+      if (allowed_formats) data.append("allowed_formats", allowed_formats);
+
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
         method: "POST",
         body: data,
       });
 
       const uploaded = await res.json();
       if (uploaded.secure_url) return uploaded.secure_url;
-      return await fileToBase64(file);
+      throw new Error(uploaded.error?.message || "Image upload failed. Please retry after checking Cloudinary upload settings.");
     } catch (err) {
-      console.error("Cloudinary upload fallback to Base64:", err);
-      return await fileToBase64(file);
+      console.error("Signed Cloudinary upload failed:", err);
+      const serverMsg = err.response?.data?.message || err.message;
+      throw new Error(serverMsg || "Image upload failed. Please retry after checking Cloudinary upload settings.");
     }
   };
 
@@ -201,10 +222,16 @@ const Admin = () => {
         return;
       }
 
-      const finalForm = { 
-        ...form, 
+      const finalForm = {
+        name: form.name,
+        category: form.category,
+        subcategory: form.subcategory,
         image: primaryUrl,
-        images: Array.from(new Set([primaryUrl, ...extraUrls]))
+        images: Array.from(new Set([primaryUrl, ...extraUrls])),
+        mrp: Number(form.mrp),
+        price: Number(form.price),
+        stock: Number(form.stock),
+        description: form.description || "",
       };
       await API.post("/products/add", finalForm);
 
@@ -219,7 +246,7 @@ const Admin = () => {
       console.error("Failed to add product:", err);
       showAlert({
         title: "Error",
-        message: err.response?.data?.message || "Failed to create product record",
+        message: err.response?.data?.message || err.message || "Failed to create product record",
         type: "error"
       });
     } finally {
@@ -243,10 +270,16 @@ const Admin = () => {
     try {
       setSubmitting(true);
       const { primaryUrl, extraUrls } = await uploadAllImages();
-      const finalForm = { 
-        ...form, 
+      const finalForm = {
+        name: form.name,
+        category: form.category,
+        subcategory: form.subcategory,
         image: primaryUrl || form.image,
-        images: Array.from(new Set([primaryUrl || form.image, ...extraUrls]))
+        images: Array.from(new Set([primaryUrl || form.image, ...extraUrls])),
+        mrp: Number(form.mrp),
+        price: Number(form.price),
+        stock: Number(form.stock),
+        description: form.description || "",
       };
 
       await API.put(`/products/${editId}`, finalForm);
@@ -262,7 +295,7 @@ const Admin = () => {
       console.error("Failed to update product:", err);
       showAlert({
         title: "Error",
-        message: err.response?.data?.message || "Failed to save product details",
+        message: err.response?.data?.message || err.message || "Failed to save product details",
         type: "error"
       });
     } finally {
@@ -310,6 +343,7 @@ const Admin = () => {
       description: "",
     });
     setEditMode(false);
+    setEditId("");
     setImageFile(null);
     setAdditionalFiles([]);
   };
@@ -322,7 +356,7 @@ const Admin = () => {
     return matchSearch && matchCategory && matchSub;
   });
 
-  if (!authChecked) return <div className="admin-loading">Checking administrative privileges...</div>;
+  if (!authLoaded) return <div className="admin-loading">Checking administrative privileges...</div>;
 
   return (
     <div className="admin-dashboard">
@@ -420,7 +454,7 @@ const Admin = () => {
 
           <div className="admin-form-field file-upload-field">
             <label className="admin-field-label">Main Product Image File</label>
-            <input type="file" onChange={(e) => setImageFile(e.target.files[0])} className="file-input" />
+            <input type="file" data-testid="main-image-input" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImageFile(e.target.files[0])} className="file-input" />
             <span className="file-help-text">JPG, JPEG or PNG formats supported.</span>
           </div>
 
@@ -428,6 +462,8 @@ const Admin = () => {
             <label className="admin-field-label">Additional Product Image Files (Multiple)</label>
             <input 
               type="file" 
+              data-testid="extra-images-input"
+              accept="image/jpeg,image/png,image/webp"
               multiple 
               onChange={(e) => setAdditionalFiles(Array.from(e.target.files))} 
               className="file-input" 
