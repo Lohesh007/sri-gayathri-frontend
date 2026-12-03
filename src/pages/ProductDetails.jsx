@@ -1,18 +1,36 @@
 // src/pages/ProductDetails.jsx
-import React, { useEffect, useState, useContext } from "react";
+import React, { useEffect, useMemo, useState, useContext } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import API from "../api";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
+import { useCatalog } from "../context/CatalogContext";
+import {
+  formatCategoryLabel,
+  formatProductDescription,
+  getSafeImageSrc,
+  handleImageFallback,
+} from "../utils/productHelpers";
+import {
+  TruckIcon,
+  ShieldCheckIcon,
+  LockIcon,
+  PhoneIcon,
+  StarIcon,
+  AlertCircleIcon,
+  ArrowLeftIcon,
+} from "../components/Icons";
 import "../styles/productdetails.css";
 
 const ProductDetails = () => {
   const { id } = useParams();
   const [p, setP] = useState(null);
-  const [similarProducts, setSimilarProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const navigate = useNavigate();
   const { user, token, setCartCount } = useContext(AuthContext);
   const { showAlert, showConfirm } = useContext(ModalContext);
+  const { products: catalogProducts, loadCatalog } = useCatalog({ autoFetch: false });
 
   const [activeImgIndex, setActiveImgIndex] = useState(0);
   const [newRating, setNewRating] = useState(5);
@@ -26,51 +44,54 @@ const ProductDetails = () => {
   useEffect(() => {
     window.scrollTo(0, 0);
     setActiveImgIndex(0);
+    setQty(1);
+    let active = true;
+
     const fetchProduct = async () => {
       try {
+        setLoading(true);
+        setLoadError(false);
         const res = await API.get(`/products/${id}`);
-        setP(res.data);
-
-        // Fetch catalog to find similar products
-        const catalogRes = await API.get("/products");
-        const list = catalogRes.data || [];
-
-        // Shuffle helper
-        const shuffle = (arr) => {
-          const a = [...arr];
-          for (let i = a.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [a[i], a[j]] = [a[j], a[i]];
-          }
-          return a;
-        };
-
-        // 1. Same category items (excluding current product)
-        let categoryMatches = list.filter(
-          (item) => item.category === res.data.category && item._id !== res.data._id
-        );
-        categoryMatches = shuffle(categoryMatches);
-
-        const TARGET_COUNT = 6;
-        let finalSimilar = [...categoryMatches];
-
-        // 2. If same category has fewer items, fill up from DIFFERENT categories!
-        if (finalSimilar.length < TARGET_COUNT) {
-          const usedIds = new Set([res.data._id, ...finalSimilar.map((item) => item._id)]);
-          const otherCategoryItems = list.filter((item) => !usedIds.has(item._id));
-          const shuffledOthers = shuffle(otherCategoryItems);
-
-          const needed = TARGET_COUNT - finalSimilar.length;
-          finalSimilar = [...finalSimilar, ...shuffledOthers.slice(0, needed)];
+        if (!active) return;
+        if (res?.data && res.data._id) {
+          setP(res.data);
+          loadCatalog();
+        } else {
+          setP(null);
+          setLoadError(true);
         }
-
-        setSimilarProducts(finalSimilar.slice(0, TARGET_COUNT));
       } catch (err) {
         console.error("Failed to load product details:", err);
+        if (!active) return;
+        setP(null);
+        setLoadError(true);
+      } finally {
+        if (active) setLoading(false);
       }
     };
+
     fetchProduct();
-  }, [id]);
+    return () => {
+      active = false;
+    };
+  }, [id, loadCatalog]);
+
+  // Compute deterministic up to 6 similar products (fills 2-col mobile & 3-col desktop evenly)
+  const similarProducts = useMemo(() => {
+    if (!p || !Array.isArray(catalogProducts) || catalogProducts.length === 0) {
+      return [];
+    }
+    const TARGET_COUNT = 6;
+    const sameCategory = catalogProducts.filter(
+      (item) => item._id !== p._id && item.category === p.category
+    );
+    if (sameCategory.length >= TARGET_COUNT) {
+      return sameCategory.slice(0, TARGET_COUNT);
+    }
+    const usedIds = new Set([p._id, ...sameCategory.map((item) => item._id)]);
+    const otherItems = catalogProducts.filter((item) => !usedIds.has(item._id));
+    return [...sameCategory, ...otherItems].slice(0, TARGET_COUNT);
+  }, [p, catalogProducts]);
 
   const addToCart = async () => {
     if (!token) {
@@ -103,17 +124,17 @@ const ProductDetails = () => {
             title: "Success",
             message: `${qty} item(s) added to cart!`,
             type: "success",
-            onConfirm: () => navigate("/cart")
+            onConfirm: () => navigate("/cart"),
           });
         } catch (err) {
           console.error("Add to cart error:", err);
           showAlert({
             title: "Error",
             message: err.response?.data?.message || "Failed to add item",
-            type: "error"
+            type: "error",
           });
         }
-      }
+      },
     });
   };
 
@@ -131,19 +152,18 @@ const ProductDetails = () => {
       showAlert({
         title: "Success",
         message: "Review submitted successfully!",
-        type: "success"
+        type: "success",
       });
     } catch (err) {
       console.error("Submit review error:", err);
       showAlert({
         title: "Error",
         message: err.response?.data?.message || "Failed to submit review",
-        type: "error"
+        type: "error",
       });
     }
   };
 
-  // Touch swipe handlers
   const handleTouchStart = (e) => {
     setTouchStart(e.targetTouches[0].clientX);
   };
@@ -155,13 +175,9 @@ const ProductDetails = () => {
   const handleTouchEnd = (allImagesCount) => {
     if (!touchStart || !touchEnd) return;
     const distance = touchStart - touchEnd;
-    const isLeftSwipe = distance > 40;
-    const isRightSwipe = distance < -40;
-
-    if (isLeftSwipe) {
+    if (distance > 40) {
       setActiveImgIndex((prev) => (prev === allImagesCount - 1 ? 0 : prev + 1));
-    }
-    if (isRightSwipe) {
+    } else if (distance < -40) {
       setActiveImgIndex((prev) => (prev === 0 ? allImagesCount - 1 : prev - 1));
     }
     setTouchStart(0);
@@ -169,83 +185,117 @@ const ProductDetails = () => {
   };
 
   const renderStars = (rating) => {
-    const stars = [];
     const fullStars = Math.round(rating);
-    for (let i = 1; i <= 5; i++) {
-      if (i <= fullStars) {
-        stars.push(<span key={i} className="star-gold">★</span>);
-      } else {
-        stars.push(<span key={i} className="star-gray">☆</span>);
-      }
-    }
-    return stars;
+    return Array.from({ length: 5 }, (_, idx) => {
+      const i = idx + 1;
+      return (
+        <span key={i} className={i <= fullStars ? "star-gold" : "star-gray"} aria-hidden="true">
+          <StarIcon size={14} filled={i <= fullStars} />
+        </span>
+      );
+    });
   };
 
-  if (!p) return <div className="details-loading-spinner">Loading Product Details...</div>;
+  if (loading) {
+    return <div className="details-loading-spinner">Loading product details...</div>;
+  }
 
-  const allImages = p.images && p.images.length > 0 
-    ? Array.from(new Set([p.image, ...p.images])).filter(Boolean)
-    : [p.image];
+  if (loadError || !p) {
+    return (
+      <div className="details-error-card">
+        <AlertCircleIcon size={44} />
+        <h1>Product Not Found</h1>
+        <p>
+          The requested item could not be loaded or is no longer available in our catalog.
+        </p>
+        <Link to="/products" className="details-back-btn">
+          <ArrowLeftIcon size={16} /> Browse Products
+        </Link>
+      </div>
+    );
+  }
 
-  const discountPercent = p.mrp && p.mrp > p.price
-    ? Math.round(((p.mrp - p.price) / p.mrp) * 100)
-    : 0;
+  const rawImages =
+    p.images && p.images.length > 0
+      ? Array.from(new Set([p.image, ...p.images])).filter(Boolean)
+      : [p.image].filter(Boolean);
+  const allImages = rawImages.length > 0 ? rawImages : [""];
+
+  const discountPercent =
+    p.mrp && p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
+
+  const reviewCount = p.numReviews || p.reviews?.length || 0;
+  const computedAvgRating =
+    reviewCount > 0
+      ? p.rating
+        ? Number(p.rating).toFixed(1)
+        : (
+            p.reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) /
+            p.reviews.length
+          ).toFixed(1)
+      : null;
 
   return (
     <div className="details-page-wrapper">
       <div className="details-page">
-
-        {/* LEFT: SLIDESHOW GALLERY (MOBILE TOUCH SWIPE & THUMBNAILS) */}
+        {/* LEFT: GALLERY */}
         <div className="details-left">
-          <div 
+          <div
             className="carousel-container"
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={() => handleTouchEnd(allImages.length)}
           >
             {discountPercent > 0 && (
-              <span className="discount-badge-overlay">
-                {discountPercent}% OFF
-              </span>
+              <span className="discount-badge-overlay">{discountPercent}% OFF</span>
             )}
 
             {allImages.length > 1 && (
               <span className="image-counter-badge">
-                📷 {activeImgIndex + 1} / {allImages.length}
+                {activeImgIndex + 1} / {allImages.length}
               </span>
             )}
 
-            <img 
-              src={allImages[activeImgIndex]} 
-              alt={p.name} 
-              className="details-img" 
+            <img
+              src={getSafeImageSrc(allImages[activeImgIndex])}
+              alt={p.name}
+              className="details-img"
+              onError={handleImageFallback}
             />
-            
+
             {allImages.length > 1 && (
               <div className="carousel-controls">
-                <button 
+                <button
+                  type="button"
                   className="carousel-btn prev"
-                  onClick={() => setActiveImgIndex((prev) => (prev === 0 ? allImages.length - 1 : prev - 1))}
-                  aria-label="Previous Image"
+                  onClick={() =>
+                    setActiveImgIndex((prev) => (prev === 0 ? allImages.length - 1 : prev - 1))
+                  }
+                  aria-label="Previous image"
                 >
                   ‹
                 </button>
-                <button 
+                <button
+                  type="button"
                   className="carousel-btn next"
-                  onClick={() => setActiveImgIndex((prev) => (prev === allImages.length - 1 ? 0 : prev + 1))}
-                  aria-label="Next Image"
+                  onClick={() =>
+                    setActiveImgIndex((prev) => (prev === allImages.length - 1 ? 0 : prev + 1))
+                  }
+                  aria-label="Next image"
                 >
                   ›
                 </button>
               </div>
             )}
 
-            {/* Dots indicator for mobile */}
             {allImages.length > 1 && (
               <div className="carousel-dots">
                 {allImages.map((_, idx) => (
-                  <span
+                  <button
                     key={idx}
+                    type="button"
+                    aria-label={`View image ${idx + 1}`}
+                    aria-pressed={idx === activeImgIndex}
                     className={`dot ${idx === activeImgIndex ? "active" : ""}`}
                     onClick={() => setActiveImgIndex(idx)}
                   />
@@ -254,41 +304,59 @@ const ProductDetails = () => {
             )}
           </div>
 
-          {/* Thumbnail strip */}
           {allImages.length > 1 && (
             <div className="thumbnail-strip">
               {allImages.map((img, idx) => (
-                <img
+                <button
                   key={idx}
-                  src={img}
-                  alt={`thumbnail-${idx}`}
-                  className={`thumbnail ${idx === activeImgIndex ? "active" : ""}`}
+                  type="button"
+                  className={`thumbnail-btn ${idx === activeImgIndex ? "active" : ""}`}
+                  aria-label={`Select thumbnail ${idx + 1}`}
                   onClick={() => setActiveImgIndex(idx)}
-                />
+                >
+                  <img
+                    src={getSafeImageSrc(img)}
+                    alt={`${p.name} view ${idx + 1}`}
+                    className={`thumbnail ${idx === activeImgIndex ? "active" : ""}`}
+                    loading="lazy"
+                    onError={handleImageFallback}
+                  />
+                </button>
               ))}
             </div>
           )}
         </div>
 
-        {/* RIGHT: PRODUCT DETAILS & PRICING */}
+        {/* RIGHT: DETAILS */}
         <div className="details-right">
-
           <div className="category-breadcrumb">
-            <span className="cat-chip">{p.category}</span>
-            {p.subcategory && <span className="sub-chip">› {p.subcategory}</span>}
+            <Link to={`/products?category=${encodeURIComponent(p.category || "")}`} className="cat-chip">
+              {formatCategoryLabel(p.category)}
+            </Link>
+            {p.subcategory && (
+              <span className="sub-chip">› {formatCategoryLabel(p.subcategory)}</span>
+            )}
           </div>
 
           <h1 className="product-title">{p.name}</h1>
 
-          {/* Rating Summary (Amazon Style) */}
+          {/* Rating Summary — only show star average when actual reviews exist */}
           <div className="product-rating-summary">
-            <div className="rating-pill">
-              <span>{p.rating ? p.rating.toFixed(1) : "5.0"}</span> ★
-            </div>
-            <span className="reviews-count">({p.numReviews || 0} reviews)</span>
+            {computedAvgRating ? (
+              <>
+                <div className="rating-pill">
+                  <span>{computedAvgRating}</span>
+                  <StarIcon size={13} />
+                </div>
+                <span className="reviews-count">
+                  ({reviewCount} {reviewCount === 1 ? "review" : "reviews"})
+                </span>
+              </>
+            ) : (
+              <span className="reviews-count">No customer reviews yet</span>
+            )}
           </div>
 
-          {/* Flipkart / Amazon style price display */}
           <div className="price-container">
             <span className="selling-price">₹{p.price}</span>
             {p.mrp && p.mrp > p.price && (
@@ -300,44 +368,43 @@ const ProductDetails = () => {
           </div>
           <span className="tax-inclusive-text">Inclusive of all taxes</span>
 
-          {/* Stock Status Badge */}
           {p.stock <= 0 ? (
             <div className="stock-status out-of-stock">
               <span className="red-badge">Out of Stock</span>
             </div>
           ) : (
             <div className="stock-status in-stock">
-              <span className="green-badge">✓ In Stock ({p.stock} available)</span>
+              <span className="green-badge">In Stock ({p.stock} available)</span>
             </div>
           )}
 
-          {/* Amazon/Flipkart Trust Features */}
+          {/* Trust Features */}
           <div className="trust-features-bar">
             <div className="trust-item">
-              <span className="trust-icon">&#128666;</span>
-              <span className="trust-label">Fast Shipping</span>
+              <span className="trust-icon" aria-hidden="true"><TruckIcon size={18} /></span>
+              <span className="trust-label">Carefully Packed</span>
             </div>
             <div className="trust-item">
-              <span className="trust-icon">&#10003;</span>
-              <span className="trust-label">100% Genuine</span>
+              <span className="trust-icon" aria-hidden="true"><ShieldCheckIcon size={18} /></span>
+              <span className="trust-label">Authentic Store</span>
             </div>
             <div className="trust-item">
-              <span className="trust-icon">&#128274;</span>
-              <span className="trust-label">Secure Payment</span>
+              <span className="trust-icon" aria-hidden="true"><LockIcon size={18} /></span>
+              <span className="trust-label">Secure Checkout</span>
             </div>
             <div className="trust-item">
-              <span className="trust-icon">&#9993;</span>
-              <span className="trust-label">WhatsApp Help</span>
+              <span className="trust-icon" aria-hidden="true"><PhoneIcon size={18} /></span>
+              <span className="trust-label">Support Ready</span>
             </div>
           </div>
 
           {/* Description Box */}
           <div className="description-card">
             <h3>Product Overview & Specifications</h3>
-            <p className="product-desc">{p.description || "High quality authentic devotional item carefully handcrafted for divine worship and prayer."}</p>
+            <p className="product-desc">{formatProductDescription(p.description)}</p>
           </div>
 
-          {/* ADD TO CART ACTION BLOCK (Desktop / Main view) */}
+          {/* ADD TO CART */}
           {user?.isAdmin ? (
             <div className="admin-order-notice">
               Admin access — ordering is disabled.
@@ -347,18 +414,20 @@ const ProductDetails = () => {
               {p.stock > 0 && (
                 <div className="qty-selector-container">
                   <span className="qty-label">Qty:</span>
-                  <button 
-                    type="button" 
-                    className="qty-btn minus" 
+                  <button
+                    type="button"
+                    className="qty-btn minus"
+                    aria-label="Decrease quantity"
                     onClick={() => setQty((prev) => Math.max(1, prev - 1))}
                     disabled={qty <= 1}
                   >
                     -
                   </button>
                   <span className="qty-value">{qty}</span>
-                  <button 
-                    type="button" 
-                    className="qty-btn plus" 
+                  <button
+                    type="button"
+                    className="qty-btn plus"
+                    aria-label="Increase quantity"
                     onClick={() => setQty((prev) => Math.min(p.stock, prev + 1))}
                     disabled={qty >= p.stock}
                   >
@@ -367,7 +436,12 @@ const ProductDetails = () => {
                 </div>
               )}
 
-              <button className="btn-cart" onClick={addToCart} disabled={p.stock <= 0}>
+              <button
+                type="button"
+                className="btn-cart"
+                onClick={addToCart}
+                disabled={p.stock <= 0}
+              >
                 {p.stock <= 0 ? "Out of Stock" : "Add to Cart"}
               </button>
             </div>
@@ -377,32 +451,29 @@ const ProductDetails = () => {
           <div className="query-box">
             <p className="query-title">Have questions or want custom bulk orders?</p>
             <div className="contact-buttons">
-              <button
+              <a
                 className="contact-btn wa"
-                onClick={() =>
-                  window.open(
-                    `https://wa.me/919842004217?text=Hi! I want to inquire about ${p.name}.`
-                  )
-                }
+                href={`https://wa.me/919842004217?text=${encodeURIComponent(
+                  `Hi! I want to inquire about ${p.name}.`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
               >
                 WhatsApp
-              </button>
+              </a>
 
-              <button
+              <a
                 className="contact-btn insta"
-                onClick={() =>
-                  window.open("https://www.instagram.com/sri_gayathri_religious")
-                }
+                href="https://www.instagram.com/sri_gayathri_religious"
+                target="_blank"
+                rel="noopener noreferrer"
               >
                 Instagram
-              </button>
+              </a>
 
-              <button
-                className="contact-btn call"
-                onClick={() => (window.location.href = "tel:+919597580853")}
-              >
+              <a className="contact-btn call" href="tel:+919597580853">
                 Call Us
-              </button>
+              </a>
             </div>
           </div>
         </div>
@@ -418,8 +489,12 @@ const ProductDetails = () => {
                 <div className="review-header">
                   <strong>{r.name}</strong>
                   <div className="review-stars-date">
-                    <span className="review-stars">{renderStars(r.rating)}</span>
-                    <span className="review-date">{new Date(r.createdAt).toLocaleDateString()}</span>
+                    <span className="review-stars" aria-label={`${r.rating} out of 5 stars`}>
+                      {renderStars(r.rating)}
+                    </span>
+                    <span className="review-date">
+                      {new Date(r.createdAt).toLocaleDateString()}
+                    </span>
                   </div>
                 </div>
                 <p className="review-comment">{r.comment}</p>
@@ -434,18 +509,22 @@ const ProductDetails = () => {
         {user && !user.isAdmin ? (
           <form onSubmit={handleReviewSubmit} className="review-form">
             <h3>Write a Review</h3>
-            
+
             <div className="form-group">
               <label className="rating-label">Your Rating</label>
-              <div className="interactive-stars-group">
+              <div className="interactive-stars-group" role="radiogroup" aria-label="Select rating">
                 {[1, 2, 3, 4, 5].map((star) => (
-                  <span
+                  <button
                     key={star}
+                    type="button"
+                    role="radio"
+                    aria-checked={newRating === star}
+                    aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
                     className={`interactive-star ${star <= newRating ? "gold" : "gray"}`}
                     onClick={() => setNewRating(star)}
                   >
                     ★
-                  </span>
+                  </button>
                 ))}
                 <span className="rating-desc-label">
                   {newRating === 5 && "5/5 (Excellent)"}
@@ -458,60 +537,74 @@ const ProductDetails = () => {
             </div>
 
             <div className="form-group">
-              <label>Your Feedback</label>
+              <label htmlFor="review-comment-input">Your Feedback</label>
               <textarea
+                id="review-comment-input"
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
                 placeholder="Share your experience with this item..."
                 required
               />
             </div>
-            <button type="submit" className="submit-review-btn">Submit Review</button>
+            <button type="submit" className="submit-review-btn">
+              Submit Review
+            </button>
           </form>
         ) : user?.isAdmin ? (
           <p className="admin-review-block">Administrative accounts cannot write reviews.</p>
         ) : (
           <p className="login-review-prompt">
-            Please <Link to="/login">login</Link> to write a review.
+            Please <Link to="/login">log in</Link> to write a review.
           </p>
         )}
       </div>
 
-      {/* SIMILAR PRODUCTS SECTION (2 COLUMNS ON MOBILE LIKE AMAZON / FLIPKART) */}
+      {/* SIMILAR PRODUCTS SECTION */}
       {similarProducts.length > 0 && (
         <div className="similar-products-section">
           <div className="similar-header">
             <h2 className="similar-title">Similar Products You May Like</h2>
-            <span className="similar-subtitle">Based on {p.category}</span>
+            <span className="similar-subtitle">
+              More items in {formatCategoryLabel(p.category)}
+            </span>
           </div>
 
           <div className="similar-products-grid">
             {similarProducts.map((sim) => {
-              const simDiscount = sim.mrp && sim.mrp > sim.price
-                ? Math.round(((sim.mrp - sim.price) / sim.mrp) * 100)
-                : 0;
+              const simDiscount =
+                sim.mrp && sim.mrp > sim.price
+                  ? Math.round(((sim.mrp - sim.price) / sim.mrp) * 100)
+                  : 0;
+              const simReviewCount = sim.numReviews || sim.reviews?.length || 0;
+              const simRating =
+                simReviewCount > 0 && sim.rating ? Number(sim.rating).toFixed(1) : null;
 
               return (
-                <div
-                  className="similar-card"
-                  key={sim._id}
-                  onClick={() => navigate(`/product/${sim._id}`)}
-                >
-                  <div className="similar-img-wrapper">
-                    {simDiscount > 0 && (
-                      <span className="similar-discount-badge">{simDiscount}% OFF</span>
-                    )}
-                    <img src={sim.image} alt={sim.name} className="similar-img" />
-                  </div>
+                <article className="similar-card" key={sim._id}>
+                  <Link to={`/product/${sim._id}`} className="similar-card-link">
+                    <div className="similar-img-wrapper">
+                      {simDiscount > 0 && (
+                        <span className="similar-discount-badge">{simDiscount}% OFF</span>
+                      )}
+                      <img
+                        src={getSafeImageSrc(sim.image)}
+                        alt={sim.name}
+                        className="similar-img"
+                        loading="lazy"
+                        onError={handleImageFallback}
+                      />
+                    </div>
+                    <h3 className="similar-card-name">{sim.name}</h3>
+                  </Link>
 
                   <div className="similar-card-info">
-                    <h3 className="similar-card-name">{sim.name}</h3>
-                    
-                    <div className="similar-card-rating">
-                      <span className="similar-star-badge">
-                        {sim.rating ? sim.rating.toFixed(1) : "5.0"} ★
-                      </span>
-                    </div>
+                    {simRating && (
+                      <div className="similar-card-rating">
+                        <span className="similar-star-badge">
+                          {simRating} ★
+                        </span>
+                      </div>
+                    )}
 
                     <div className="similar-card-price-row">
                       <span className="similar-price">₹{sim.price}</span>
@@ -521,30 +614,30 @@ const ProductDetails = () => {
                     </div>
 
                     <button
+                      type="button"
                       className="similar-view-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/product/${sim._id}`);
-                      }}
+                      onClick={() => navigate(`/product/${sim._id}`)}
                     >
                       View Details
                     </button>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
         </div>
       )}
 
-      {/* MOBILE STICKY BOTTOM BAR (AMAZON / FLIPKART STYLE) */}
+      {/* MOBILE STICKY BOTTOM BAR */}
       {!user?.isAdmin && p.stock > 0 && (
         <div className="mobile-sticky-cta">
           <div className="sticky-price-info">
             <span className="sticky-price">₹{p.price * qty}</span>
-            <span className="sticky-qty-text">({qty} item{qty > 1 ? "s" : ""})</span>
+            <span className="sticky-qty-text">
+              ({qty} item{qty > 1 ? "s" : ""})
+            </span>
           </div>
-          <button className="sticky-cart-btn" onClick={addToCart}>
+          <button type="button" className="sticky-cart-btn" onClick={addToCart}>
             Add to Cart
           </button>
         </div>

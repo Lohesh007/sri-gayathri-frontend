@@ -3,6 +3,7 @@ import API from "../api";
 import "../styles/AdminDashboard.css";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
+import { STORE_CATEGORIES, formatCategoryLabel, getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
 import { useNavigate } from "react-router-dom";
 
 const Admin = () => {
@@ -11,17 +12,7 @@ const Admin = () => {
   const navigate = useNavigate();
 
   const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState({
-    Rosaries: ["chain rosary", "thread rosary", "10 beat rosaries", "wood rosary", "baby rosaries"],
-    Statues: ["ceramic statues", "pop statues", "fibre statues", "radium statues"],
-    Photos: ["wood framed photos", "unframed photos", "golden framed photos"],
-    Cross: ["steel cross", "wooden cross"],
-    Keychain: ["metal keychain", "wooden keychain", "crystal keychain", "photo keychain", "general keychain"],
-    Others: ["car stands", "candle stands", "stickers & badges", "prayer books", "general items"],
-    Lights: ["rosary lights", "candle lights", "light statues", "night lamps", "christmas star lights"],
-    Bangles: ["covering bangles", "glass bangles", "metal bangles"],
-    Chains: ["stainless steel chain", "covering chain", "german chain"],
-  });
+  const [categories, setCategories] = useState(STORE_CATEGORIES);
   const [subList, setSubList] = useState([]);
 
   const [search, setSearch] = useState("");
@@ -400,7 +391,7 @@ const Admin = () => {
             >
               <option value="">Select Subcategory</option>
               {subList.map((sub) => (
-                <option key={sub}>{sub}</option>
+                <option key={sub} value={sub}>{formatCategoryLabel(sub)}</option>
               ))}
             </select>
           </div>
@@ -446,7 +437,7 @@ const Admin = () => {
           <div className="admin-form-field">
             <label className="admin-field-label">Additional Image URLs (Comma Separated)</label>
             <input
-              placeholder="http://example.com/img1.jpg, http://example.com/img2.jpg"
+              placeholder="https://example.com/img1.jpg, https://example.com/img2.jpg"
               value={form.imagesInput || ""}
               onChange={(e) => setForm({ ...form, imagesInput: e.target.value })}
             />
@@ -455,7 +446,7 @@ const Admin = () => {
           <div className="admin-form-field file-upload-field">
             <label className="admin-field-label">Main Product Image File</label>
             <input type="file" data-testid="main-image-input" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImageFile(e.target.files[0])} className="file-input" />
-            <span className="file-help-text">JPG, JPEG or PNG formats supported.</span>
+            <span className="file-help-text">JPG, PNG, or WebP formats supported (max 5 MB).</span>
           </div>
 
           <div className="admin-form-field file-upload-field">
@@ -539,7 +530,12 @@ const Admin = () => {
           <div className="admin-grid">
             {filteredProducts.map((p) => (
               <div className="admin-card" key={p._id}>
-                <img src={p.image} alt={p.name} />
+                <img
+                  src={getSafeImageSrc(p.image)}
+                  alt={p.name}
+                  loading="lazy"
+                  onError={handleImageFallback}
+                />
 
                 <h4>{p.name}</h4>
                 <p className="price">₹{p.price} <span className="admin-mrp-strike">₹{p.mrp}</span></p>

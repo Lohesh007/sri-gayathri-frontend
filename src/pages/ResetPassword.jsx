@@ -1,8 +1,11 @@
 // src/pages/ResetPassword.jsx
 import React, { useState, useContext, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import API from "../api";
 import { ModalContext } from "../context/ModalContext";
+import { STORE_NAME } from "../utils/productHelpers";
+import { EyeIcon, EyeOffIcon, CheckCircleIcon, AlertCircleIcon } from "../components/Icons";
+import { PasswordFeedback, evaluatePassword } from "../components/PasswordFeedback";
 import "../styles/Auth.css";
 
 const ResetPassword = () => {
@@ -20,12 +23,7 @@ const ResetPassword = () => {
   const [tokenValidating, setTokenValidating] = useState(true);
   const [tokenError, setTokenError] = useState("");
 
-  const criteria = {
-    length: password.length >= 8,
-    number: /\d/.test(password),
-    special: /[!@#$%^&*(),.?":{}|<>]/.test(password),
-  };
-
+  const { criteria } = evaluatePassword(password);
   const matchesConfirm = password !== "" && password === confirmPassword;
 
   // Verify Reset Token validity on mount
@@ -45,21 +43,6 @@ const ResetPassword = () => {
     verifyToken();
   }, [token]);
 
-  // Password Strength Score
-  const getPasswordStrength = () => {
-    if (!password) return { label: "", class: "", score: 0 };
-    let score = 0;
-    if (criteria.length) score++;
-    if (criteria.number) score++;
-    if (criteria.special) score++;
-
-    if (score <= 1) return { label: "Weak 🔴", class: "strength-weak", score };
-    if (score === 2) return { label: "Medium 🟡", class: "strength-medium", score };
-    return { label: "Strong 🟢", class: "strength-strong", score };
-  };
-
-  const strength = getPasswordStrength();
-
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -67,7 +50,7 @@ const ResetPassword = () => {
       showAlert({
         title: "Complexity Check",
         message: "Please meet all password requirements before resetting.",
-        type: "error"
+        type: "error",
       });
       return;
     }
@@ -76,27 +59,26 @@ const ResetPassword = () => {
       showAlert({
         title: "Match Mismatch",
         message: "Confirm password does not match.",
-        type: "error"
+        type: "error",
       });
       return;
     }
 
     try {
       setLoading(true);
-
       await API.post(`/users/reset/${token}`, { password });
 
       showAlert({
         title: "Success",
         message: "Password updated successfully!",
         type: "success",
-        onConfirm: () => navigate("/login")
+        onConfirm: () => navigate("/login"),
       });
     } catch (err) {
       showAlert({
         title: "Reset Failed",
         message: err.response?.data?.message || "Reset failed",
-        type: "error"
+        type: "error",
       });
     } finally {
       setLoading(false);
@@ -107,9 +89,9 @@ const ResetPassword = () => {
     return (
       <div className="auth-container">
         <div className="auth-box">
-          <h1 className="auth-title">Sri Gayathri Religious</h1>
+          <h1 className="auth-title">{STORE_NAME}</h1>
           <h2 className="auth-heading">Validating Link...</h2>
-          <div className="auth-loader"></div>
+          <div className="auth-loader" />
         </div>
       </div>
     );
@@ -119,10 +101,10 @@ const ResetPassword = () => {
     return (
       <div className="auth-container">
         <div className="auth-box">
-          <h1 className="auth-title">Sri Gayathri Religious</h1>
+          <h1 className="auth-title">{STORE_NAME}</h1>
           <h2 className="auth-heading error">Link Invalid</h2>
           <p className="auth-text">{tokenError}</p>
-          <button className="auth-btn" onClick={() => navigate("/login")}>
+          <button type="button" className="auth-btn" onClick={() => navigate("/login")}>
             Back to Login
           </button>
         </div>
@@ -133,16 +115,15 @@ const ResetPassword = () => {
   return (
     <div className="auth-container">
       <div className="auth-box">
-        <h1 className="auth-title">Sri Gayathri Religious</h1>
+        <h1 className="auth-title">{STORE_NAME}</h1>
         <h2 className="auth-heading">Reset Password</h2>
 
-        <p className="auth-text">
-          Set a strong new password for your account.
-        </p>
+        <p className="auth-text">Set a strong new password for your account.</p>
 
         <form onSubmit={handleSubmit} className="auth-form">
           <div className="input-group password-group">
             <input
+              aria-label="Enter new password"
               type={showPassword ? "text" : "password"}
               className={`auth-input password ${password ? (criteria.length && criteria.number && criteria.special ? "valid-input" : "invalid-input") : ""}`}
               placeholder="Enter new password"
@@ -152,36 +133,19 @@ const ResetPassword = () => {
             />
             <button
               type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
               className="password-toggle-btn"
               onClick={() => setShowPassword(!showPassword)}
             >
-              {showPassword ? "🙈" : "👁️"}
+              {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
             </button>
           </div>
 
-          {password && (
-            <div className="password-feedback-panel">
-              <div className="strength-meter-bar">
-                <div className={`bar-fill ${strength.class}`} style={{ width: `${(strength.score / 3) * 100}%` }}></div>
-              </div>
-              <span className="strength-label">Strength: <strong>{strength.label}</strong></span>
-
-              <ul className="criteria-list">
-                <li className={criteria.length ? "met" : "unmet"}>
-                  {criteria.length ? "✔" : "○"} At least 8 characters
-                </li>
-                <li className={criteria.number ? "met" : "unmet"}>
-                  {criteria.number ? "✔" : "○"} Contains at least 1 number
-                </li>
-                <li className={criteria.special ? "met" : "unmet"}>
-                  {criteria.special ? "✔" : "○"} Contains at least 1 special char
-                </li>
-              </ul>
-            </div>
-          )}
+          <PasswordFeedback password={password} />
 
           <div className="input-group password-group">
             <input
+              aria-label="Confirm new password"
               type={showConfirmPassword ? "text" : "password"}
               className={`auth-input password ${confirmPassword ? (matchesConfirm ? "valid-input" : "invalid-input") : ""}`}
               placeholder="Confirm new password"
@@ -191,16 +155,25 @@ const ResetPassword = () => {
             />
             <button
               type="button"
+              aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
               className="password-toggle-btn"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
             >
-              {showConfirmPassword ? "🙈" : "👁️"}
+              {showConfirmPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
             </button>
           </div>
 
           {confirmPassword && (
             <div className={`confirm-match-label ${matchesConfirm ? "success" : "error"}`}>
-              {matchesConfirm ? "✔ Passwords match" : "❌ Passwords do not match"}
+              {matchesConfirm ? (
+                <>
+                  <CheckCircleIcon size={14} /> Passwords match
+                </>
+              ) : (
+                <>
+                  <AlertCircleIcon size={14} /> Passwords do not match
+                </>
+              )}
             </div>
           )}
 
@@ -210,7 +183,7 @@ const ResetPassword = () => {
         </form>
 
         <p className="auth-links">
-          Back to <span onClick={() => navigate("/login")}>Login</span>
+          Back to <Link to="/login" className="auth-inline-link">Login</Link>
         </p>
       </div>
     </div>

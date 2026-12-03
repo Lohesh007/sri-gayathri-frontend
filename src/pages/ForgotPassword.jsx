@@ -1,8 +1,9 @@
 // src/pages/ForgotPassword.jsx
 import React, { useState, useContext } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import API from "../api";
 import { ModalContext } from "../context/ModalContext";
+import { STORE_NAME } from "../utils/productHelpers";
 import "../styles/Auth.css";
 
 const ForgotPassword = () => {
@@ -21,7 +22,7 @@ const ForgotPassword = () => {
       showAlert({
         title: "Invalid Email",
         message: "Please enter a valid email address.",
-        type: "error"
+        type: "error",
       });
       return;
     }
@@ -34,7 +35,7 @@ const ForgotPassword = () => {
         title: "Link Sent",
         message: res.data.message || "A password reset link has been sent to your email.",
         type: "success",
-        onConfirm: () => navigate("/login")
+        onConfirm: () => navigate("/login"),
       });
 
       setEmail("");
@@ -42,7 +43,7 @@ const ForgotPassword = () => {
       showAlert({
         title: "Error",
         message: err.response?.data?.message || "Failed to process request.",
-        type: "error"
+        type: "error",
       });
     } finally {
       setLoading(false);
@@ -52,16 +53,17 @@ const ForgotPassword = () => {
   return (
     <div className="auth-container">
       <div className="auth-box">
-        <h1 className="auth-title">Sri Gayathri Religious</h1>
+        <h1 className="auth-title">{STORE_NAME}</h1>
         <h2 className="auth-heading">Forgot Password</h2>
 
         <p className="auth-text">
-          Enter your registered email and we'll send you a password reset link.
+          Enter your registered email and we will send you a password reset link.
         </p>
 
         <form onSubmit={handleSubmit} className="auth-form">
           <div className="input-group">
             <input
+              aria-label="Registered Email Address"
               className={`auth-input ${email ? (isEmailValid ? "valid-input" : "invalid-input") : ""}`}
               type="email"
               placeholder="Registered Email Address"
@@ -71,14 +73,14 @@ const ForgotPassword = () => {
             />
           </div>
 
-          <button className="auth-btn" disabled={loading}>
+          <button type="submit" className="auth-btn" disabled={loading}>
             {loading ? "Sending..." : "Send Reset Link"}
           </button>
         </form>
 
         <p className="auth-links" style={{ marginTop: 20 }}>
           Remember your password?{" "}
-          <span onClick={() => navigate("/login")}>Login</span>
+          <Link to="/login" className="auth-inline-link">Login</Link>
         </p>
       </div>
     </div>

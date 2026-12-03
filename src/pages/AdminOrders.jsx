@@ -3,6 +3,7 @@ import API from "../api";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import { useNavigate } from "react-router-dom";
+import { getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
 import "../styles/admin-orders.css";
 
 export default function AdminOrders() {
@@ -99,10 +100,14 @@ export default function AdminOrders() {
   return (
     <div className="admin-orders-page">
       <div className="admin-orders-header">
-        <h2>Admin — Orders Dashboard</h2>
+        <h1>Admin — Orders Dashboard</h1>
 
         <div className="admin-controls">
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <select
+            aria-label="Filter orders by status"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
             <option>All</option>
             <option>Pending</option>
             <option>Processing</option>
@@ -114,12 +119,13 @@ export default function AdminOrders() {
           </select>
 
           <input
+            aria-label="Search orders by ID, customer name, or mobile"
             placeholder="Search by ID, name, or mobile"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
 
-          <button className="refresh-btn" onClick={fetchOrders}>
+          <button type="button" className="refresh-btn" onClick={fetchOrders}>
             Refresh
           </button>
         </div>
@@ -168,7 +174,11 @@ export default function AdminOrders() {
                   <td className="items-cell">
                     {o.items.slice(0, 3).map((it) => (
                       <div className="item-row" key={it._id}>
-                        <img src={it.image} alt={it.name} />
+                        <img
+                          src={getSafeImageSrc(it.image)}
+                          alt={it.name}
+                          onError={handleImageFallback}
+                        />
                         <span>{it.name} x{it.quantity}</span>
                       </div>
                     ))}
@@ -187,6 +197,7 @@ export default function AdminOrders() {
 
                   <td>
                     <select
+                      aria-label={`Update status for order ${o._id.slice(-6)}`}
                       value={o.status}
                       disabled={savingId === o._id || o.status === "Cancelled" || o.status === "Delivered"}
                       onChange={(e) => handleStatusChange(o._id, e.target.value, o.status)}
