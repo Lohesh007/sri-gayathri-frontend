@@ -115,6 +115,23 @@
   transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
   border-radius: 8px;
   padding: 8px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.orders-title,
+.status,
+.edit-shipping-btn,
+.cancel-order-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.orders-title {
+  justify-content: flex-start;
+  width: 100%;
 }
 
 .order-item.clickable-item:hover {
