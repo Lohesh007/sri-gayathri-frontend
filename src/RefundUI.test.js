@@ -96,7 +96,7 @@ test("Customer Orders displays initiated, processing, completed, and customer-fr
         status: "Cancelled",
         refundStatus: "failed",
         refundId: "rfnd_fail_4",
-        refundAmount: 600,
+        refundAmount: 0,
         refundFailedAt: now,
         refundFailureReason: "SECRET_INTERNAL_GATEWAY_STACK_TRACE",
         totalAmount: 600,
@@ -116,7 +116,7 @@ test("Customer Orders displays initiated, processing, completed, and customer-fr
 
   expect(await screen.findByText("Refund Initiated")).toBeInTheDocument();
   expect(screen.getByText("Refund Processing")).toBeInTheDocument();
-  expect(screen.getByText("Refund Completed")).toBeInTheDocument();
+  expect(screen.getByText("Partial Refund Completed")).toBeInTheDocument();
   expect(screen.getByText("Refund Failed")).toBeInTheDocument();
 
   expect(screen.getByText(/rfnd_done_3/)).toBeInTheDocument();
@@ -196,4 +196,78 @@ test("AdminOrders displays refund details, manual attention failure warning, and
 
   expect(await screen.findByText(/rfnd_retry_250/)).toBeInTheDocument();
   expect(screen.queryByText(/Manual Attention Required/i)).not.toBeInTheDocument();
+});
+
+test("AdminOrders displays Reconcile Refund for uncertain outcomes and Retry Email for failed notifications", async () => {
+  const now = new Date().toISOString();
+  const uncertainOrder = {
+    _id: "65f222222222222222222222",
+    status: "Cancelled",
+    refundStatus: "processing",
+    refundId: "rfnd_email_fail_1",
+    refundAmount: 200,
+    refundInitiatedAt: now,
+    razorpayPaymentId: "pay_adm_2",
+    totalAmount: 500,
+    createdAt: now,
+    customerName: "Karthik",
+    mobile: "9222233333",
+    address: "Chennai",
+    items: [],
+    activeRefundAttempt: {
+      attemptId: "refatt_timeout_1",
+      amount: 300,
+      status: "uncertain",
+      startedAt: now,
+      errorMessage: "Gateway timeout; reconcile before retrying.",
+    },
+    refunds: [
+      {
+        refundId: "rfnd_email_fail_1",
+        amount: 200,
+        status: "processing",
+        initiatedAt: now,
+        notifications: {
+          initiated: { status: "failed", attempts: 1, lastError: "SMTP timeout" },
+          processed: { status: "not_sent", attempts: 0 },
+          failedAdmin: { status: "not_sent", attempts: 0 },
+        },
+      },
+    ],
+  };
+
+  API.get.mockResolvedValueOnce({ data: [uncertainOrder] });
+  API.post.mockImplementation((url) => {
+    if (url.endsWith("/reconcile")) {
+      return Promise.resolve({
+        data: {
+          message: "Recovered Razorpay refund rfnd_rec_300 cleanly.",
+          order: { ...uncertainOrder, activeRefundAttempt: null, refundAmount: 500 },
+        },
+      });
+    }
+    return Promise.resolve({ data: { message: "Notification retry completed", order: uncertainOrder } });
+  });
+
+  renderWithAuth(<AdminOrders />, {
+    user: { username: "Admin", isAdmin: true },
+    authLoaded: true,
+  });
+
+  expect(await screen.findByText(/Outcome Uncertain — Reconcile Required/i)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Issue Refund/i })).not.toBeInTheDocument();
+  expect(screen.getByText(/Initiated Email Failed/i)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: /Retry Email/i }));
+  await waitFor(() =>
+    expect(API.post).toHaveBeenCalledWith("/payment/refund/65f222222222222222222222/retry-notification", {
+      refundId: "rfnd_email_fail_1",
+    })
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: /OK/i }));
+  fireEvent.click(screen.getByRole("button", { name: /Reconcile Refund/i }));
+  await waitFor(() =>
+    expect(API.post).toHaveBeenCalledWith("/payment/refund/65f222222222222222222222/reconcile")
+  );
 });

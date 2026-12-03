@@ -234,7 +234,7 @@ const Orders = () => {
       },
       processed: {
         badgeClass: "refund-processed",
-        label: "Refund Completed",
+        label: isPartial ? "Partial Refund Completed" : "Refund Completed",
         description: `Your refund of ₹${amount}${isPartial ? ` (partial refund for ₹${order.totalAmount} order)` : ""} has been processed by Razorpay. Your bank may take additional time to credit your original payment method.`,
         dateLabel: "Processed On",
         dateValue: formatRefundDate(order.refundProcessedAt || order.refundInitiatedAt),
@@ -255,7 +255,9 @@ const Orders = () => {
       <div className={`refund-status-box ${meta.badgeClass}`}>
         <div className="refund-status-header">
           <span className="refund-status-title">{meta.label}</span>
-          {amount > 0 && <span className="refund-amount-pill">₹{amount}</span>}
+          {refundStatus !== "failed" && amount > 0 && (
+            <span className="refund-amount-pill">₹{amount}</span>
+          )}
         </div>
         <p className="refund-status-message">{meta.description}</p>
         <div className="refund-status-meta">

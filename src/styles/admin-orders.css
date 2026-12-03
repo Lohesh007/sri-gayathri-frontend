@@ -288,3 +288,39 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+.reconcile-refund-btn {
+  padding: 7px 12px;
+  background: #ffb300;
+  color: #2d1a00;
+  border: none;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.refund-email-warning {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  background: #fff8e1;
+  border-left: 3px solid #ffb300;
+  border-radius: 4px;
+  font-size: 11.5px;
+  color: #7a5200;
+}
+
+.retry-email-btn {
+  padding: 3px 8px;
+  background: #5e0099;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
