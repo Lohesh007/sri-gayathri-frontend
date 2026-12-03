@@ -1,0 +1,95 @@
+/* =========================================================
+   SRI GAYATHRI RELIGIOUS — DESIGN TOKENS & GLOBAL BASE
+   ========================================================= */
+
+:root {
+  /* Brand Royal Purple & Gold */
+  --color-brand-primary: #5e0099;
+  --color-brand-primary-dark: #4a007a;
+  --color-brand-primary-deeper: #240042;
+  --color-brand-primary-soft: #f4edf9;
+
+  --color-brand-gold: #d4af37;
+  --color-brand-gold-hover: #c19b22;
+  --color-brand-gold-text: #8a6800; /* WCAG AA on white & cream surfaces */
+  --color-brand-gold-light: #f6e7b2;
+
+  /* Surfaces & Borders */
+  --color-surface-page: #faf7fd;
+  --color-surface-card: #ffffff;
+  --color-surface-muted: #f5effa;
+  --color-border-subtle: #e6dcf2;
+  --color-border-strong: #d0c0e3;
+
+  /* Text */
+  --color-text-primary: #240042;
+  --color-text-secondary: #3f3350;
+  --color-text-muted: #5f5470;
+  --color-text-inverse: #ffffff;
+
+  /* Semantic States */
+  --color-success: #157347;
+  --color-success-bg: #e9f7ef;
+  --color-warning: #9a5b00;
+  --color-warning-bg: #fff6e0;
+  --color-danger: #b42318;
+  --color-danger-bg: #fef0f0;
+  --color-info: #4a007a;
+  --color-info-bg: #f4edf9;
+
+  /* Typography */
+  --font-sans: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Radii & Shadows */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 2px 8px rgba(36, 0, 66, 0.06);
+  --shadow-md: 0 8px 24px rgba(36, 0, 66, 0.1);
+  --shadow-lg: 0 16px 38px rgba(36, 0, 66, 0.14);
+
+  /* Layout */
+  --container-max: 1240px;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-surface-page);
+  color: var(--color-text-primary);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* Accessible keyboard focus indicator */
+:focus-visible {
+  outline: 2px solid var(--color-brand-gold);
+  outline-offset: 2px;
+}
+
+/* Shared icon SVG baseline */
+.ui-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* Respect reduced motion user preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
