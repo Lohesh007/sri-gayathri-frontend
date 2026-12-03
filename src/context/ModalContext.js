@@ -1,4 +1,4 @@
-import React, { createContext, useState } from "react";
+import React, { createContext, useCallback, useState } from "react";
 import ConfirmationModal from "../components/ConfirmationModal";
 
 export const ModalContext = createContext();
@@ -15,52 +15,58 @@ export const ModalProvider = ({ children }) => {
     onCancel: null,
   });
 
-  const closeModal = () => {
+  const closeModal = useCallback(() => {
     setModal((prev) => ({ ...prev, isOpen: false }));
-  };
+  }, []);
 
-  const showAlert = ({ title = "Alert", message, type = "info", confirmText = "OK", onConfirm }) => {
-    setModal({
-      isOpen: true,
-      title,
-      message,
-      type,
-      confirmText,
-      cancelText: null, // setting to null indicates Alert mode (no cancel button)
-      onConfirm: () => {
-        closeModal();
-        if (onConfirm) onConfirm();
-      },
-      onCancel: null,
-    });
-  };
+  const showAlert = useCallback(
+    ({ title = "Alert", message, type = "info", confirmText = "OK", onConfirm }) => {
+      setModal({
+        isOpen: true,
+        title,
+        message,
+        type,
+        confirmText,
+        cancelText: null,
+        onConfirm: () => {
+          closeModal();
+          if (onConfirm) onConfirm();
+        },
+        onCancel: closeModal,
+      });
+    },
+    [closeModal]
+  );
 
-  const showConfirm = ({
-    title = "Confirm",
-    message,
-    type = "warning",
-    confirmText = "Yes, Continue",
-    cancelText = "Cancel",
-    onConfirm,
-    onCancel,
-  }) => {
-    setModal({
-      isOpen: true,
-      title,
+  const showConfirm = useCallback(
+    ({
+      title = "Confirm",
       message,
-      type,
-      confirmText,
-      cancelText,
-      onConfirm: () => {
-        closeModal();
-        if (onConfirm) onConfirm();
-      },
-      onCancel: () => {
-        closeModal();
-        if (onCancel) onCancel();
-      },
-    });
-  };
+      type = "warning",
+      confirmText = "Yes, Continue",
+      cancelText = "Cancel",
+      onConfirm,
+      onCancel,
+    }) => {
+      setModal({
+        isOpen: true,
+        title,
+        message,
+        type,
+        confirmText,
+        cancelText,
+        onConfirm: () => {
+          closeModal();
+          if (onConfirm) onConfirm();
+        },
+        onCancel: () => {
+          closeModal();
+          if (onCancel) onCancel();
+        },
+      });
+    },
+    [closeModal]
+  );
 
   return (
     <ModalContext.Provider value={{ showAlert, showConfirm }}>

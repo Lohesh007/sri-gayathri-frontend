@@ -1,116 +1,139 @@
 // src/pages/About.jsx
 import React from "react";
 import { Link } from "react-router-dom";
+import { STORE_NAME } from "../utils/productHelpers";
+import {
+  MapPinIcon,
+  ShieldCheckIcon,
+  PackageIcon,
+  PhoneIcon,
+  MailIcon,
+  SparkleCrossIcon,
+} from "../components/Icons";
 import "../styles/AboutContact.css";
 
 const About = () => {
   const brandPillars = [
     {
-      icon: "◎",
+      Icon: MapPinIcon,
       title: "Roots in Velankanni",
-      desc: "Proudly operating from the holy town of Velankanni, Tamil Nadu, supplying blessed religious items.",
-      img: "https://images.unsplash.com/photo-1555881400-74d7acaacd8b?auto=format&fit=crop&w=600&q=80"
+      desc: "Operating from the pilgrimage town of Velankanni, Tamil Nadu, offering Catholic devotional articles.",
     },
     {
-      icon: "✦",
-      title: "Handpicked Quality",
-      desc: "Every statue, rosary, and crucifix is hand-inspected to guarantee top-tier materials and premium finish.",
-      img: "https://images.unsplash.com/photo-1565793298595-6a879b1d9492?auto=format&fit=crop&w=600&q=80"
+      Icon: ShieldCheckIcon,
+      title: "Carefully Selected Items",
+      desc: "Statues, rosaries, and crucifixes inspected for finish, durability, and faithful craftsmanship.",
     },
     {
-      icon: "▣",
-      title: "Reliable Shipping",
-      desc: "We package all items with high-security protective layers so they arrive safely at your doorstep.",
-      img: "https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?auto=format&fit=crop&w=600&q=80"
-    }
+      Icon: PackageIcon,
+      title: "Protective Packaging",
+      desc: "Orders are carefully cushioned and packed to help delicate statues and frames travel securely.",
+    },
   ];
 
   const purchaseChannels = [
     {
-      icon: "◈",
+      Icon: MailIcon,
       title: "WhatsApp Direct",
-      desc: "Instantly chat with us to check live stock, inquire about bulk orders, or place a quick order.",
+      desc: "Message us directly to check current stock, request bulk quotes, or ask product questions.",
       actionText: "Chat on WhatsApp",
       link: "https://wa.me/919842004217?text=Hi!%20I%20want%20to%20know%20more%20about%20your%20religious%20items.",
-      img: "https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=600&q=80"
+      external: true,
     },
     {
-      icon: "◉",
-      title: "Direct Phone Call",
-      desc: "Call our customer service line directly for immediate assistance, payment support, or store location queries.",
-      actionText: "Call Us Now",
+      Icon: PhoneIcon,
+      title: "Direct Phone Support",
+      desc: "Call our store phone line directly for assistance with orders, payment queries, or store directions.",
+      actionText: "Call +91 95975 80853",
       link: "tel:+919597580853",
-      img: "https://images.unsplash.com/photo-1534536281715-e28d76689b4d?auto=format&fit=crop&w=600&q=80"
+      external: false,
     },
     {
-      icon: "◆",
+      Icon: SparkleCrossIcon,
       title: "Instagram Page",
-      desc: "Follow us to browse new arrivals, view customer reviews, and check product demos via DMs.",
+      desc: "Follow our storefront updates to browse new devotional items and message us anytime.",
       actionText: "Follow on Instagram",
       link: "https://www.instagram.com/sri_gayathri_religious",
-      img: "https://images.unsplash.com/photo-1611162616475-46b635cb6868?auto=format&fit=crop&w=600&q=80"
-    }
+      external: true,
+    },
   ];
 
   return (
     <div className="about-page-wrapper">
-      
       {/* HERO SECTION */}
       <section className="about-hero">
         <div className="about-hero-overlay">
-          <h1 className="about-hero-title">Sri Gayathri Fancy & Religious</h1>
+          <h1 className="about-hero-title">{STORE_NAME}</h1>
           <p className="about-hero-subtitle">
-            Connecting Devotion with Quality — Handpicked religious items from the heart of Velankanni.
+            Authentic Catholic devotional articles and religious gifts from the heart of Velankanni.
           </p>
         </div>
       </section>
 
       <div className="about-content-container">
-        
         {/* MISSION STATEMENT */}
         <section className="about-card mission-section">
           <h2 className="about-section-title">Our Mission &amp; Story</h2>
           <p>
-            For years, <strong>Sri Gayathri Fancy & Religious</strong> has been a trusted supplier of religious articles 
-            in Velankanni, Tamil Nadu. Our mission is to bridge the gap between devotion and quality. By combining our 
-            physical store heritage with this online storefront, we make authentic statues, rosaries, and church accessories 
-            accessible to believers across the country.
+            For years, <strong>{STORE_NAME}</strong> has served pilgrims and families from our store
+            in Velankanni, Tamil Nadu. By bringing our store heritage online, we make statues,
+            rosaries, crucifixes, framed photos, and church supplies easy to browse and order across
+            India.
           </p>
           <p>
-            Whether you are looking for a ceramic statue for your family altar, a wood-beaded rosary for daily prayer, 
-            or bulk items for church festivals and sacraments, we are dedicated to serving you with the highest integrity.
+            Whether you are choosing a statue for your family prayer corner, a rosary for daily
+            devotion, or bulk items for church feasts and sacraments, we are committed to honest
+            pricing and attentive service.
           </p>
         </section>
 
         {/* CORE VALUES / BRAND PILLARS */}
         <section className="about-pillars-section">
-          <h2 className="about-section-title text-center">Why Choose Sri Gayathri?</h2>
+          <h2 className="about-section-title text-center">Why Choose {STORE_NAME}?</h2>
           <div className="about-pillars-grid">
-            {brandPillars.map((pillar, i) => (
-              <div className="about-pillar-card" key={i}>
-                <div className="about-card-bg-img" style={{ backgroundImage: `url(${pillar.img})` }} />
-                <div className="about-card-content">
-                  <div className="pillar-icon">{pillar.icon}</div>
-                  <h3>{pillar.title}</h3>
-                  <p>{pillar.desc}</p>
+            {brandPillars.map((pillar, i) => {
+              const Icon = pillar.Icon;
+              return (
+                <div className="about-pillar-card" key={i}>
+                  <div className="about-card-content">
+                    <div className="pillar-icon" aria-hidden="true">
+                      <Icon size={28} />
+                    </div>
+                    <h3>{pillar.title}</h3>
+                    <p>{pillar.desc}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
-        {/* WHAT WE OFFER (PRODUCT CATEGORIES HIGHLIGHT) */}
+        {/* WHAT WE OFFER */}
         <section className="about-card offer-details-section">
-          <h2 className="about-section-title">Blessed Devotional Collections</h2>
-          <p>We take pride in hosting a diverse collection of premium Catholic devotional items, including:</p>
+          <h2 className="about-section-title">Devotional Collections</h2>
+          <p>
+            Explore our collection of Catholic devotional articles, including:
+          </p>
           <div className="collections-bullet-grid">
             <div className="bullet-col">
-              <p>&#10022; <strong>Rosaries:</strong> Wooden, glass, glowing, and steel chain rosaries.</p>
-              <p>&#8226; <strong>Candle Stands:</strong> Brass, metal, ceramic stands, and altar crosses.</p>
+              <p>
+                <SparkleCrossIcon size={15} className="inline-gold-icon" />{" "}
+                <strong>Rosaries:</strong> Thread, wood, 10 bead, and steel chain rosaries.
+              </p>
+              <p>
+                <SparkleCrossIcon size={15} className="inline-gold-icon" />{" "}
+                <strong>Candle Stands &amp; Crosses:</strong> Car stands, candle stands, and crucifixes.
+              </p>
             </div>
             <div className="bullet-col">
-              <p>&#10022; <strong>Statues:</strong> Fiber, ceramic, radium, and Plaster of Paris holy figures.</p>
-              <p>&#10022; <strong>Framed Photos:</strong> Golden border and wooden frames of saints and holy scenes.</p>
+              <p>
+                <SparkleCrossIcon size={15} className="inline-gold-icon" />{" "}
+                <strong>Statues:</strong> Fibre, ceramic, radium, and Plaster of Paris holy figures.
+              </p>
+              <p>
+                <SparkleCrossIcon size={15} className="inline-gold-icon" />{" "}
+                <strong>Framed Photos:</strong> Golden border and wooden framed portraits of saints.
+              </p>
             </div>
           </div>
           <div className="about-explore-row">
@@ -124,26 +147,36 @@ const About = () => {
         <section className="about-purchase-section">
           <h2 className="about-section-title text-center">Quick Support &amp; Ordering</h2>
           <p className="purchase-subtitle text-center">
-            Prefer not to order through the website? You can place direct orders or request bulk discounts via any of these channels:
+            Need help choosing items or placing a bulk parish inquiry? Reach us directly through these
+            channels:
           </p>
-          
+
           <div className="purchase-channels-grid">
-            {purchaseChannels.map((chan, i) => (
-              <div className="purchase-channel-card" key={i}>
-                <div className="about-card-bg-img" style={{ backgroundImage: `url(${chan.img})` }} />
-                <div className="about-card-content">
-                  <div className="channel-icon">{chan.icon}</div>
-                  <h3>{chan.title}</h3>
-                  <p>{chan.desc}</p>
-                  <a href={chan.link} className="channel-action-btn" target="_blank" rel="noopener noreferrer">
-                    {chan.actionText}
-                  </a>
+            {purchaseChannels.map((chan, i) => {
+              const Icon = chan.Icon;
+              return (
+                <div className="purchase-channel-card" key={i}>
+                  <div className="about-card-content">
+                    <div className="channel-icon" aria-hidden="true">
+                      <Icon size={28} />
+                    </div>
+                    <h3>{chan.title}</h3>
+                    <p>{chan.desc}</p>
+                    <a
+                      href={chan.link}
+                      className="channel-action-btn"
+                      {...(chan.external
+                        ? { target: "_blank", rel: "noopener noreferrer" }
+                        : {})}
+                    >
+                      {chan.actionText}
+                    </a>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
-
       </div>
     </div>
   );

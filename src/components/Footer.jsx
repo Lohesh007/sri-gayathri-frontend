@@ -17,9 +17,21 @@ const Footer = () => {
         {/* Contact Section */}
         <div className="footer-section">
           <h3>Contact Us</h3>
-          <p>Tel: 95975 80853</p>
-          <p>WhatsApp: 98420 04217</p>
-          <p>Instagram: @sri_gayathri_religious</p>
+          <a href="tel:+919597580853">Tel: +91 95975 80853</a>
+          <a
+            href="https://wa.me/919842004217"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            WhatsApp: +91 98420 04217
+          </a>
+          <a
+            href="https://www.instagram.com/sri_gayathri_religious/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Instagram: @sri_gayathri_religious
+          </a>
         </div>
 
         {/* Links Section */}
@@ -42,7 +54,7 @@ const Footer = () => {
       </div>
 
       <div className="footer-bottom">
-        <p>© 2025 Sri Gayathri Religious. All rights reserved.</p>
+        <p>© 2026 Sri Gayathri Religious. All rights reserved.</p>
       </div>
 
     </footer>

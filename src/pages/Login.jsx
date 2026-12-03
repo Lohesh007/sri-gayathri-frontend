@@ -3,8 +3,9 @@ import React, { useState, useContext, useEffect } from "react";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import API from "../api";
+import { EyeIcon, EyeOffIcon } from "../components/Icons";
 import "../styles/Auth.css";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -75,6 +76,7 @@ const Login = () => {
           <div className="input-group">
             <input
               type="text"
+              aria-label="Email or Mobile Number"
               placeholder="Email or Mobile Number"
               value={form.credential}
               onChange={(e) =>
@@ -88,6 +90,7 @@ const Login = () => {
           <div className="input-group password-group">
             <input
               type={showPassword ? "text" : "password"}
+              aria-label="Password"
               placeholder="Password"
               value={form.password}
               onChange={(e) =>
@@ -98,10 +101,11 @@ const Login = () => {
             />
             <button
               type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
               className="password-toggle-btn"
               onClick={() => setShowPassword(!showPassword)}
             >
-              {showPassword ? "🙈" : "👁️"}
+              {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
             </button>
           </div>
 
@@ -116,21 +120,23 @@ const Login = () => {
             </label>
           </div>
 
-          <button className="auth-btn" disabled={loading}>
+          <button type="submit" className="auth-btn" disabled={loading}>
             {loading ? "Please Wait..." : "Login"}
           </button>
         </form>
 
         <div className="auth-links">
           <p>
-            <span onClick={() => navigate("/forgot-password")}>
+            <Link to="/forgot-password" className="auth-inline-link">
               Forgot Password?
-            </span>
+            </Link>
           </p>
 
           <p>
             Don’t have an account?{" "}
-            <span onClick={() => navigate("/signup")}>Create Account</span>
+            <Link to="/signup" className="auth-inline-link">
+              Create Account
+            </Link>
           </p>
         </div>
       </div>

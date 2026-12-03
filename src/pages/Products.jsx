@@ -1,66 +1,52 @@
 // src/pages/Products.jsx
-import React, { useEffect, useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
-import API from "../api";
+import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+import { useCatalog } from "../context/CatalogContext";
+import {
+  STORE_CATEGORIES,
+  formatCategoryLabel,
+  normalizeSubcategoryKey,
+  resolveCategoryParam,
+  getSafeImageSrc,
+  handleImageFallback,
+} from "../utils/productHelpers";
+import { SearchIcon, StarIcon, AlertCircleIcon } from "../components/Icons";
 import "../styles/ecommerce.css";
 
+const PRODUCTS_PER_PAGE = 20;
+
+const matchesCategory = (productCategory, selectedCategory) => {
+  if (selectedCategory === "All") return true;
+  if (!productCategory || typeof productCategory !== "string") return false;
+  const prodCat = productCategory.trim().toLowerCase();
+  const selCat = selectedCategory.trim().toLowerCase();
+  if (prodCat === selCat) return true;
+  if (selCat === "keychain" && prodCat.includes("keychain")) return true;
+  if (selCat === "others" && (prodCat === "other" || prodCat === "others")) return true;
+  return false;
+};
+
+const matchesSubcategory = (productSub, selectedSub) => {
+  if (!selectedSub) return true;
+  if (!productSub || typeof productSub !== "string") return false;
+  const prodNorm = normalizeSubcategoryKey(productSub);
+  const selNorm = normalizeSubcategoryKey(selectedSub);
+  if (prodNorm === selNorm) return true;
+  const prodAlpha = prodNorm.replace(/[^a-z0-9]/g, "");
+  const selAlpha = selNorm.replace(/[^a-z0-9]/g, "");
+  return prodAlpha.includes(selAlpha) || selAlpha.includes(prodAlpha);
+};
+
 const Products = () => {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { products, loading, loaded, error, refetch } = useCatalog();
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedSub, setSelectedSub] = useState("");
   const [sortOrder, setSortOrder] = useState("default");
   const [currentPage, setCurrentPage] = useState(1);
-  const PRODUCTS_PER_PAGE = 20;
 
   const navigate = useNavigate();
   const location = useLocation();
-
-  const categories = {
-    Rosaries: ["chain rosary", "thread rosary", "10 beat rosaries", "wood rosary", "baby rosaries"],
-    Statues: ["ceramic statues", "pop statues", "fibre statues", "radium statues"],
-    Photos: ["wood framed photos", "unframed photos", "golden framed photos"],
-    Cross: ["steel cross", "wooden cross"],
-    Keychain: ["metal keychain", "wooden keychain", "crystal keychain", "photo keychain", "general keychain"],
-    Others: ["car stands", "candle stands", "stickers & badges", "prayer books", "general items"],
-    Lights: ["rosary lights", "candle lights", "light statues", "night lamps", "christmas star lights"],
-    Bangles: ["covering bangles", "glass bangles", "metal bangles"],
-    Chains: ["stainless steel chain", "covering chain", "german chain"],
-  };
-
-  const formatLabel = (str) => {
-    if (!str) return "";
-    return str
-      .split(" ")
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(" ");
-  };
-
-  const shuffleArray = (array) => {
-    const shuffled = [...array];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    return shuffled;
-  };
-
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        setLoading(true);
-        const res = await API.get("/products");
-        const shuffled = shuffleArray(res.data || []);
-        setProducts(shuffled);
-      } catch (err) {
-        console.error("Failed to fetch products:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProducts();
-  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -68,14 +54,10 @@ const Products = () => {
     const searchParam = params.get("search");
     const subcategoryParam = params.get("subcategory");
 
-    if (categoryParam) setSelectedCategory(categoryParam);
-    else setSelectedCategory("All");
-
-    if (searchParam) setSearch(searchParam);
-    else setSearch("");
-
-    if (subcategoryParam) setSelectedSub(subcategoryParam);
-    else setSelectedSub("");
+    setSelectedCategory(resolveCategoryParam(categoryParam));
+    setSearch(searchParam || "");
+    setSelectedSub(subcategoryParam ? normalizeSubcategoryKey(subcategoryParam) : "");
+    setCurrentPage(1);
   }, [location.search]);
 
   const clearFilters = () => {
@@ -88,58 +70,79 @@ const Products = () => {
   };
 
   const getAvgRating = (p) => {
-    if (!p.reviews || p.reviews.length === 0) return null;
-    const sum = p.reviews.reduce((acc, r) => acc + r.rating, 0);
+    if (!p?.reviews || p.reviews.length === 0) return null;
+    const sum = p.reviews.reduce((acc, r) => acc + (Number(r.rating) || 0), 0);
     return (sum / p.reviews.length).toFixed(1);
   };
 
-  const filteredProducts = products
-    .filter((p) => {
-      const matchName = p.name.toLowerCase().includes(search.toLowerCase());
-      const matchCategory =
-        selectedCategory === "All" ||
-        (p.category && (
-          p.category.trim().toLowerCase() === selectedCategory.trim().toLowerCase() ||
-          (selectedCategory.toLowerCase() === "keychain" && p.category.toLowerCase().includes("keychain")) ||
-          (selectedCategory.toLowerCase() === "others" && (p.category.toLowerCase() === "other" || p.category.toLowerCase() === "others"))
-        ));
+  // Show only categories that contain products once loaded (hiding empty placeholder categories),
+  // while always preserving full lookup if accessed directly.
+  const visibleCategoryKeys = useMemo(() => {
+    const allKeys = Object.keys(STORE_CATEGORIES);
+    if (!loaded || products.length === 0) {
+      return ["All", ...allKeys];
+    }
+    const populated = allKeys.filter((cat) =>
+      products.some((p) => matchesCategory(p.category, cat))
+    );
+    return ["All", ...populated];
+  }, [loaded, products]);
 
-      const matchSub =
-        selectedSub === "" ||
-        (p.subcategory && (
-          p.subcategory.trim().toLowerCase() === selectedSub.trim().toLowerCase() ||
-          p.subcategory.toLowerCase().replace(/[^a-z0-9]/g, "").includes(selectedSub.toLowerCase().replace(/[^a-z0-9]/g, "")) ||
-          selectedSub.toLowerCase().replace(/[^a-z0-9]/g, "").includes(p.subcategory.toLowerCase().replace(/[^a-z0-9]/g, ""))
-        ));
+  // Known subcategories for currently selected category (safe array guard prevents crash on invalid URL params).
+  const activeSubcategories = useMemo(() => {
+    if (selectedCategory === "All") return [];
+    const subList = STORE_CATEGORIES[selectedCategory];
+    if (!Array.isArray(subList)) return [];
+    if (!loaded || products.length === 0) return subList;
+    return subList.filter(
+      (sub) =>
+        normalizeSubcategoryKey(sub) === normalizeSubcategoryKey(selectedSub) ||
+        products.some(
+          (p) =>
+            matchesCategory(p.category, selectedCategory) &&
+            matchesSubcategory(p.subcategory, sub)
+        )
+    );
+  }, [selectedCategory, selectedSub, loaded, products]);
 
-      return matchName && matchCategory && matchSub;
-    })
-    .sort((a, b) => {
-      // When user is searching, sort: starts-with first, then alphabetical
-      if (search.trim()) {
-        const query = search.toLowerCase().trim();
-        const aStarts = a.name.toLowerCase().startsWith(query);
-        const bStarts = b.name.toLowerCase().startsWith(query);
-        if (aStarts && !bStarts) return -1;
-        if (!aStarts && bStarts) return 1;
-        return a.name.localeCompare(b.name);
+  const sortedProducts = useMemo(() => {
+    const filtered = products
+      .filter((p) => {
+        const nameLower = (p.name || "").toLowerCase();
+        const matchName = nameLower.includes(search.toLowerCase());
+        const matchCat = matchesCategory(p.category, selectedCategory);
+        const matchSub = matchesSubcategory(p.subcategory, selectedSub);
+        return matchName && matchCat && matchSub;
+      })
+      .sort((a, b) => {
+        if (search.trim()) {
+          const query = search.toLowerCase().trim();
+          const aName = (a.name || "").toLowerCase();
+          const bName = (b.name || "").toLowerCase();
+          const aStarts = aName.startsWith(query);
+          const bStarts = bName.startsWith(query);
+          if (aStarts && !bStarts) return -1;
+          if (!aStarts && bStarts) return 1;
+          return aName.localeCompare(bName);
+        }
+        return 0;
+      });
+
+    return [...filtered].sort((a, b) => {
+      if (sortOrder === "price-low") return (a.price || 0) - (b.price || 0);
+      if (sortOrder === "price-high") return (b.price || 0) - (a.price || 0);
+      if (sortOrder === "newest") {
+        return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+      }
+      if (sortOrder === "rating") {
+        const ratingA = parseFloat(getAvgRating(a)) || 0;
+        const ratingB = parseFloat(getAvgRating(b)) || 0;
+        return ratingB - ratingA;
       }
       return 0;
     });
+  }, [products, search, selectedCategory, selectedSub, sortOrder]);
 
-  const sortedProducts = [...filteredProducts].sort((a, b) => {
-    if (sortOrder === "price-low") return a.price - b.price;
-    if (sortOrder === "price-high") return b.price - a.price;
-    if (sortOrder === "newest") return new Date(b.createdAt) - new Date(a.createdAt);
-    if (sortOrder === "rating") {
-      const ratingA = parseFloat(getAvgRating(a)) || 0;
-      const ratingB = parseFloat(getAvgRating(b)) || 0;
-      return ratingB - ratingA;
-    }
-    return 0;
-  });
-
-  // Pagination logic
   const totalPages = Math.ceil(sortedProducts.length / PRODUCTS_PER_PAGE);
   const paginatedProducts = sortedProducts.slice(
     (currentPage - 1) * PRODUCTS_PER_PAGE,
@@ -151,28 +154,36 @@ const Products = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const categoryKeys = ["All", ...Object.keys(categories)];
-
   return (
     <div className="products-page">
-      {/* PAGE TITLE */}
       <h1 className="page-title gold-text">Our Products</h1>
 
-      {/* SEARCH AND SORT CONTAINER */}
+      {/* SEARCH AND SORT BAR */}
       <div className="search-sort-bar">
-        <input
-          type="text"
-          placeholder="Search products by name..."
-          className="search-input"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="search-input-wrap">
+          <SearchIcon size={17} className="search-field-icon" />
+          <input
+            type="search"
+            aria-label="Search products by name"
+            placeholder="Search products by name..."
+            className="search-input"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
+          />
+        </div>
 
         <div className="sort-container">
           <select
             className="sort-select"
+            aria-label="Sort products"
             value={sortOrder}
-            onChange={(e) => setSortOrder(e.target.value)}
+            onChange={(e) => {
+              setSortOrder(e.target.value);
+              setCurrentPage(1);
+            }}
           >
             <option value="default">Default Sorting</option>
             <option value="price-low">Price: Low to High</option>
@@ -183,12 +194,15 @@ const Products = () => {
         </div>
       </div>
 
-      {/* CATEGORIES PILLS (HORIZONTAL MOBILE TABS) */}
+      {/* CATEGORY TABS */}
       <div className="categories-pills-wrapper">
-        <div className="categories-pills-container">
-          {categoryKeys.map((cat) => (
+        <div className="categories-pills-container" role="tablist" aria-label="Product categories">
+          {visibleCategoryKeys.map((cat) => (
             <button
               key={cat}
+              type="button"
+              role="tab"
+              aria-selected={selectedCategory === cat}
               className={`category-pill ${selectedCategory === cat ? "active" : ""}`}
               onClick={() => {
                 setSelectedCategory(cat);
@@ -197,7 +211,7 @@ const Products = () => {
                 if (cat === "All") {
                   navigate("/products", { replace: true });
                 } else {
-                  navigate(`/products?category=${cat}`, { replace: true });
+                  navigate(`/products?category=${encodeURIComponent(cat)}`, { replace: true });
                 }
               }}
             >
@@ -207,119 +221,164 @@ const Products = () => {
         </div>
       </div>
 
-      {/* SUBCATEGORY PILLS */}
-      {selectedCategory !== "All" && (
+      {/* SUBCATEGORY PILLS (SAFE GUARD AGAINST UNKNOWN CATEGORIES) */}
+      {selectedCategory !== "All" && activeSubcategories.length > 0 && (
         <div className="subcategory-pills-wrapper">
           <div className="subcategory-pills-container">
             <button
+              type="button"
               className={`subcategory-pill ${selectedSub === "" ? "active" : ""}`}
               onClick={() => {
                 setSelectedSub("");
                 setCurrentPage(1);
-                navigate(`/products?category=${selectedCategory}`, { replace: true });
+                navigate(`/products?category=${encodeURIComponent(selectedCategory)}`, {
+                  replace: true,
+                });
               }}
             >
               All Subcategories
             </button>
-            {categories[selectedCategory].map((sub) => (
-              <button
-                key={sub}
-                className={`subcategory-pill ${selectedSub === sub ? "active" : ""}`}
-                onClick={() => {
-                  setSelectedSub(sub);
-                  setCurrentPage(1);
-                  navigate(`/products?category=${selectedCategory}&subcategory=${sub}`, { replace: true });
-                }}
-              >
-                {formatLabel(sub)}
-              </button>
-            ))}
+            {activeSubcategories.map((sub) => {
+              const normSub = normalizeSubcategoryKey(sub);
+              const isSelected = normalizeSubcategoryKey(selectedSub) === normSub;
+              return (
+                <button
+                  key={sub}
+                  type="button"
+                  className={`subcategory-pill ${isSelected ? "active" : ""}`}
+                  onClick={() => {
+                    setSelectedSub(normSub);
+                    setCurrentPage(1);
+                    navigate(
+                      `/products?category=${encodeURIComponent(
+                        selectedCategory
+                      )}&subcategory=${encodeURIComponent(normSub)}`,
+                      { replace: true }
+                    );
+                  }}
+                >
+                  {formatCategoryLabel(sub)}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* PRODUCTS DISPLAY LIST / LOADING / EMPTY STATE */}
-      {loading ? (
+      {/* CATALOG STATUS / PRODUCTS GRID */}
+      {loading && !loaded ? (
         <div className="empty-catalog-box">
-          <div className="auth-loader" style={{ margin: "0 auto" }}></div>
-          <p style={{ marginTop: "15px", color: "#5e0099", fontWeight: "bold" }}>Loading products catalog...</p>
+          <div className="auth-loader" style={{ margin: "0 auto" }} />
+          <p className="catalog-loading-text">Loading products catalog...</p>
+        </div>
+      ) : error && products.length === 0 ? (
+        <div className="empty-catalog-box animate-pop">
+          <div className="empty-icon">
+            <AlertCircleIcon size={40} />
+          </div>
+          <h3>Unable to Load Products</h3>
+          <p>Please check your connection and try loading our catalog again.</p>
+          <button type="button" className="clear-filters-btn" onClick={refetch}>
+            Retry Loading
+          </button>
         </div>
       ) : sortedProducts.length === 0 ? (
         <div className="empty-catalog-box animate-pop">
-          <div className="empty-icon">&#128269;</div>
+          <div className="empty-icon">
+            <SearchIcon size={40} />
+          </div>
           <h3>No Products Found</h3>
-          <p>We couldn't find any products matching your search or filters.</p>
-          <button className="clear-filters-btn" onClick={clearFilters}>
+          <p>
+            We could not find any products matching{" "}
+            {selectedCategory !== "All" ? `"${selectedCategory}"` : "your current filters"}.
+          </p>
+          <button type="button" className="clear-filters-btn" onClick={clearFilters}>
             Reset Filters
           </button>
         </div>
       ) : (
         <>
-          {/* PRODUCT COUNT */}
-          <p style={{ color: "#777", fontSize: "14px", marginBottom: "10px", paddingLeft: "4px" }}>
-            Showing {((currentPage - 1) * PRODUCTS_PER_PAGE) + 1}–{Math.min(currentPage * PRODUCTS_PER_PAGE, sortedProducts.length)} of {sortedProducts.length} products
+          <p className="catalog-count-label">
+            Showing {(currentPage - 1) * PRODUCTS_PER_PAGE + 1}–
+            {Math.min(currentPage * PRODUCTS_PER_PAGE, sortedProducts.length)} of{" "}
+            {sortedProducts.length} products
           </p>
 
           <div className="product-grid">
-            {paginatedProducts.map((product) => (
-              <div
-                className="product-card new-card"
-                key={product._id}
-                onClick={() => navigate(`/product/${product._id}`)}
-              >
-                <div className="img-box">
-                  <img src={product.image} alt={product.name} />
-                </div>
+            {paginatedProducts.map((product) => {
+              const avgRating = getAvgRating(product);
+              return (
+                <article className="product-card new-card" key={product._id}>
+                  <Link
+                    to={`/product/${product._id}`}
+                    className="product-card-media-link"
+                  >
+                    <div className="img-box">
+                      <img
+                        src={getSafeImageSrc(product.image)}
+                        alt={product.name}
+                        loading="lazy"
+                        onError={handleImageFallback}
+                      />
+                    </div>
+                    <h2 className="p-name">{product.name}</h2>
+                  </Link>
 
-                <h3 className="p-name">{product.name}</h3>
+                  <div className="product-card-meta">
+                    {avgRating && (
+                      <div className="card-rating">
+                        <span className="star-icon" aria-hidden="true">
+                          <StarIcon size={13} />
+                        </span>
+                        <span className="rating-val">{avgRating}</span>
+                        <span className="rating-count">({product.reviews.length})</span>
+                      </div>
+                    )}
 
-                {getAvgRating(product) && (
-                  <div className="card-rating">
-                    <span className="star-icon">★</span>
-                    <span className="rating-val">{getAvgRating(product)}</span>
-                    <span className="rating-count">({product.reviews.length})</span>
+                    <p className="price">
+                      ₹{product.price}
+                      {product.mrp > product.price && (
+                        <span className="mrp">₹{product.mrp}</span>
+                      )}
+                    </p>
+
+                    {product.stock <= 0 ? (
+                      <span className="out-of-stock-badge">Out of Stock</span>
+                    ) : product.stock <= 5 ? (
+                      <span className="low-stock-badge">Only {product.stock} left!</span>
+                    ) : null}
                   </div>
-                )}
 
-                <p className="price">
-                  ₹{product.price}
-                  <span className="mrp">₹{product.mrp}</span>
-                </p>
-
-                {product.stock <= 0 ? (
-                  <span className="out-of-stock-badge">Out of Stock</span>
-                ) : product.stock <= 5 ? (
-                  <span className="low-stock-badge">Only {product.stock} left!</span>
-                ) : null}
-
-                <button
-                  className="view-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    navigate(`/product/${product._id}`);
-                  }}
-                >
-                  View Details
-                </button>
-              </div>
-            ))}
+                  <button
+                    type="button"
+                    className="view-btn"
+                    onClick={() => navigate(`/product/${product._id}`)}
+                  >
+                    View Details
+                  </button>
+                </article>
+              );
+            })}
           </div>
 
           {/* PAGINATION CONTROLS */}
           {totalPages > 1 && (
             <div className="pagination-controls">
               <button
+                type="button"
                 className="page-btn"
                 onClick={() => handlePageChange(currentPage - 1)}
                 disabled={currentPage === 1}
               >
-                ← Previous
+                Previous
               </button>
 
               <div className="page-numbers">
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
                   <button
                     key={page}
+                    type="button"
+                    aria-current={currentPage === page ? "page" : undefined}
                     className={`page-num-btn ${currentPage === page ? "active" : ""}`}
                     onClick={() => handlePageChange(page)}
                   >
@@ -329,11 +388,12 @@ const Products = () => {
               </div>
 
               <button
+                type="button"
                 className="page-btn"
                 onClick={() => handlePageChange(currentPage + 1)}
                 disabled={currentPage === totalPages}
               >
-                Next →
+                Next
               </button>
             </div>
           )}

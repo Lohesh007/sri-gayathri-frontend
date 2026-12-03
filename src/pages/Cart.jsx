@@ -4,6 +4,16 @@ import API from "../api";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
+import { getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
+import {
+  MapPinIcon,
+  CartIcon,
+  EditIcon,
+  WarningIcon,
+  UserIcon,
+  PhoneIcon,
+  CheckCircleIcon,
+} from "../components/Icons";
 import "../styles/cart.css";
 
 export const isPreviewHostname = (
@@ -29,6 +39,7 @@ const Cart = () => {
   const [cart, setCart] = useState([]);
   const [total, setTotal] = useState(0);
   const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
@@ -51,6 +62,7 @@ const Cart = () => {
 
     const fetchData = async () => {
       try {
+        setLoading(true);
         const cartRes = await API.get("/cart", {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -73,11 +85,24 @@ const Cart = () => {
         setCartCount(totalQty);
       } catch (err) {
         console.error("Failed to load cart details:", err);
+      } finally {
+        setLoading(false);
       }
     };
 
     fetchData();
   }, [token, navigate, setCartCount]);
+
+  useEffect(() => {
+    if (!confirmOpen) return;
+    const handleKey = (e) => {
+      if (e.key === "Escape" && !isPaying) {
+        setConfirmOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [confirmOpen, isPaying]);
 
   // Quantity update
   const updateQty = async (id, qty) => {
@@ -156,15 +181,19 @@ const Cart = () => {
 
   // Save edited user details
   const saveDetails = async () => {
-    if (!user.username.trim()) {
+    const cleanName = (user?.username || "").trim();
+    const cleanMobile = String(user?.mobile || "").trim();
+    const cleanAddress = (user?.address || "").trim();
+
+    if (!cleanName) {
       showAlert({ title: "Validation Error", message: "Name cannot be empty", type: "error" });
       return;
     }
-    if (!/^\d{10}$/.test(user.mobile)) {
+    if (!/^\d{10}$/.test(cleanMobile)) {
       showAlert({ title: "Validation Error", message: "Please enter a valid 10-digit mobile number", type: "error" });
       return;
     }
-    if (!user.address.trim()) {
+    if (!cleanAddress) {
       showAlert({ title: "Validation Error", message: "Delivery address cannot be empty", type: "error" });
       return;
     }
@@ -173,13 +202,19 @@ const Cart = () => {
       await API.put(
         "/users/update-profile",
         {
-          username: user.username,
-          mobile: user.mobile,
-          address: user.address,
+          username: cleanName,
+          mobile: cleanMobile,
+          address: cleanAddress,
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
+      setUser((prev) => ({
+        ...prev,
+        username: cleanName,
+        mobile: cleanMobile,
+        address: cleanAddress,
+      }));
       setEditing(false);
       showAlert({
         title: "Success",
@@ -313,26 +348,40 @@ const Cart = () => {
     });
   };
 
+  const totalItemsQty = cart.reduce((sum, item) => sum + item.quantity, 0);
+
   return (
     <div className="cart-container">
       <h1 className="cart-title">Your Cart</h1>
 
+      {/* Loading State */}
+      {loading && (
+        <div className="empty-cart">
+          <div className="auth-loader" style={{ margin: "0 auto 12px" }} />
+          <p>Loading your cart...</p>
+        </div>
+      )}
+
       {/* Empty Cart */}
-      {cart.length === 0 && (
+      {!loading && cart.length === 0 && (
         <div className="empty-cart">
           <p>Your cart is empty.</p>
-          <button className="gold-btn" onClick={() => navigate("/products")}>
+          <button type="button" className="gold-btn" onClick={() => navigate("/products")}>
             Continue Shopping
           </button>
         </div>
       )}
 
       {/* Cart Items */}
-      {cart.map((item) => {
+      {!loading && cart.map((item) => {
         const stock = item.productId?.stock ?? 999;
         return (
           <div className="cart-item" key={item._id}>
-            <img src={item.image} alt={item.name} />
+            <img
+              src={getSafeImageSrc(item.image)}
+              alt={item.name}
+              onError={handleImageFallback}
+            />
 
             <div className="cart-details">
               <h3>{item.name}</h3>
@@ -340,7 +389,9 @@ const Cart = () => {
 
               {/* Quantity Controls */}
               <div className="qty-box">
-                <button 
+                <button
+                  type="button"
+                  aria-label={`Decrease quantity of ${item.name}`}
                   onClick={() => updateQty(item._id, item.quantity - 1)}
                   disabled={item.quantity <= 1}
                 >
@@ -349,7 +400,9 @@ const Cart = () => {
 
                 <span>{item.quantity}</span>
 
-                <button 
+                <button
+                  type="button"
+                  aria-label={`Increase quantity of ${item.name}`}
                   onClick={() => updateQty(item._id, item.quantity + 1)}
                   disabled={item.quantity >= stock}
                 >
@@ -357,7 +410,11 @@ const Cart = () => {
                 </button>
               </div>
 
-              <button className="remove-btn" onClick={() => removeItem(item._id)}>
+              <button
+                type="button"
+                className="remove-btn"
+                onClick={() => removeItem(item._id)}
+              >
                 Remove
               </button>
             </div>
@@ -366,13 +423,13 @@ const Cart = () => {
       })}
 
       {/* Summary */}
-      {cart.length > 0 && (
+      {!loading && cart.length > 0 && (
         <div className="summary-box">
           <h2>Order Summary</h2>
-          <p><strong>Items:</strong> {cart.length}</p>
+          <p><strong>Items:</strong> {totalItemsQty}</p>
           <p><strong>Total:</strong> ₹{total}</p>
 
-          <button className="gold-btn" onClick={() => setConfirmOpen(true)}>
+          <button type="button" className="gold-btn" onClick={() => setConfirmOpen(true)}>
             Proceed to Checkout
           </button>
         </div>
@@ -380,19 +437,28 @@ const Cart = () => {
 
       {/* Confirmation Popup */}
       {confirmOpen && user && (
-        <div className="confirm-overlay">
+        <div
+          className="confirm-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="checkout-confirm-title"
+        >
           <div className="confirm-box">
-            <h2 className="confirm-title">✨ Checkout Confirmation</h2>
+            <h2 id="checkout-confirm-title" className="confirm-title">
+              Checkout Confirmation
+            </h2>
 
             {/* NOT EDITING VIEW */}
             {!editing ? (
               <>
                 <div className="checkout-summary-section">
-                  <h4 className="section-subtitle">📍 Shipping Details</h4>
+                  <h4 className="section-subtitle">
+                    <MapPinIcon size={16} /> Shipping Details
+                  </h4>
                   <div className="confirm-info">
-                    <p><strong>Name:</strong> {user.username}</p>
-                    <p><strong>Mobile:</strong> {user.mobile}</p>
-                    <p><strong>Address:</strong> {user.address}</p>
+                    <p><strong>Name:</strong> {user.username || "—"}</p>
+                    <p><strong>Mobile:</strong> {user.mobile || "Not set"}</p>
+                    <p><strong>Address:</strong> {user.address || "Not set"}</p>
                     {deliveryInstructions && (
                       <p className="confirm-instr-note"><strong>Note:</strong> "{deliveryInstructions}"</p>
                     )}
@@ -400,11 +466,18 @@ const Cart = () => {
                 </div>
 
                 <div className="checkout-summary-section">
-                  <h4 className="section-subtitle">🛒 Items Review</h4>
+                  <h4 className="section-subtitle">
+                    <CartIcon size={16} /> Items Review ({totalItemsQty})
+                  </h4>
                   <div className="checkout-items-list">
                     {cart.map((item) => (
                       <div className="checkout-item-row" key={item._id}>
-                        <img src={item.image} alt={item.name} className="checkout-item-thumb" />
+                        <img
+                          src={getSafeImageSrc(item.image)}
+                          alt={item.name}
+                          className="checkout-item-thumb"
+                          onError={handleImageFallback}
+                        />
                         <div className="checkout-item-info">
                           <span className="checkout-item-name">{item.name}</span>
                           <span className="checkout-item-qty-price">
@@ -422,18 +495,33 @@ const Cart = () => {
 
                 <div className="confirm-actions">
                   <button
+                    type="button"
                     className="checkout-modal-btn gold"
                     onClick={payNow}
                     disabled={isPaying}
                   >
-                    {isPaying ? "Processing..." : "✔ Confirm & Pay"}
+                    {isPaying ? (
+                      "Processing..."
+                    ) : (
+                      <>
+                        <CheckCircleIcon size={16} /> Confirm & Pay
+                      </>
+                    )}
                   </button>
 
-                  <button className="checkout-modal-btn purple" onClick={() => setEditing(true)}>
-                    ✏ Edit Details
+                  <button
+                    type="button"
+                    className="checkout-modal-btn purple"
+                    onClick={() => setEditing(true)}
+                  >
+                    <EditIcon size={15} /> Edit Details
                   </button>
 
-                  <button className="checkout-modal-btn cancel" onClick={() => setConfirmOpen(false)}>
+                  <button
+                    type="button"
+                    className="checkout-modal-btn cancel"
+                    onClick={() => setConfirmOpen(false)}
+                  >
                     Cancel
                   </button>
                 </div>
@@ -441,46 +529,60 @@ const Cart = () => {
             ) : (
               <>
                 {/* EDIT MODE */}
-                <h3 className="edit-title">✏ Edit Delivery Details</h3>
+                <h3 className="edit-title">
+                  <EditIcon size={17} /> Edit Delivery Details
+                </h3>
 
                 <div className="checkout-edit-field">
-                  <label className="checkout-edit-label">👤 Recipient Name</label>
+                  <label htmlFor="cart-edit-name" className="checkout-edit-label">
+                    <UserIcon size={15} /> Recipient Name
+                  </label>
                   <input
+                    id="cart-edit-name"
                     className="edit-input"
                     type="text"
-                    value={user.username}
+                    value={user.username || ""}
                     onChange={(e) => setUser({ ...user, username: e.target.value })}
                     placeholder="Enter recipient's full name"
                   />
                 </div>
 
                 <div className="checkout-edit-field">
-                  <label className="checkout-edit-label">📞 Contact Mobile Number</label>
+                  <label htmlFor="cart-edit-mobile" className="checkout-edit-label">
+                    <PhoneIcon size={15} /> Contact Mobile Number
+                  </label>
                   <input
+                    id="cart-edit-mobile"
                     className="edit-input"
                     type="text"
-                    value={user.mobile}
+                    value={user.mobile || ""}
                     onChange={(e) => setUser({ ...user, mobile: e.target.value })}
                     placeholder="10-digit mobile number"
                   />
                 </div>
 
                 <div className="checkout-edit-field address-field">
-                  <label className="checkout-edit-label delivery-address-header">📍 Complete Delivery Address (Required)</label>
+                  <label htmlFor="cart-edit-address" className="checkout-edit-label delivery-address-header">
+                    <MapPinIcon size={15} /> Complete Delivery Address (Required)
+                  </label>
                   <textarea
+                    id="cart-edit-address"
                     className="edit-textarea"
-                    value={user.address}
+                    value={user.address || ""}
                     onChange={(e) => setUser({ ...user, address: e.target.value })}
                     placeholder="Enter your complete house number, street details, landmark, city, state, and pincode..."
                   />
                   <span className="address-warning-note">
-                    ⚠️ Please double-check your pincode and street address to guarantee smooth delivery.
+                    <WarningIcon size={14} /> Please double-check your pincode and street address to help ensure accurate delivery.
                   </span>
                 </div>
 
                 <div className="checkout-edit-field">
-                  <label className="checkout-edit-label">📝 Special Delivery Instructions (Optional)</label>
+                  <label htmlFor="cart-edit-notes" className="checkout-edit-label">
+                    <EditIcon size={15} /> Special Delivery Instructions (Optional)
+                  </label>
                   <input
+                    id="cart-edit-notes"
                     className="edit-input"
                     type="text"
                     value={deliveryInstructions}
@@ -490,11 +592,19 @@ const Cart = () => {
                 </div>
 
                 <div className="confirm-actions">
-                  <button className="checkout-modal-btn gold" onClick={saveDetails}>
-                    💾 Save Details
+                  <button
+                    type="button"
+                    className="checkout-modal-btn gold"
+                    onClick={saveDetails}
+                  >
+                    Save Details
                   </button>
 
-                  <button className="checkout-modal-btn cancel" onClick={() => setEditing(false)}>
+                  <button
+                    type="button"
+                    className="checkout-modal-btn cancel"
+                    onClick={() => setEditing(false)}
+                  >
                     Cancel
                   </button>
                 </div>

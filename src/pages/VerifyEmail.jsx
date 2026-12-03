@@ -16,10 +16,10 @@ const VerifyEmail = () => {
       try {
         await API.get(`/users/verify-email/${token}`);
         setStatus("success");
-        setMessage("✔ Email verified successfully! You can now login.");
+        setMessage("Email verified successfully! You can now log in.");
       } catch (err) {
         setStatus("error");
-        setMessage("❌ Invalid or expired verification link.");
+        setMessage("Invalid or expired verification link.");
       }
     };
 
