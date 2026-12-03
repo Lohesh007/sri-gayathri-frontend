@@ -16,7 +16,7 @@ export const STORE_CATEGORIES = {
 
 // Lightweight inline SVG placeholder shown when a product image URL fails or is missing.
 export const FALLBACK_IMAGE =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23F4EDF9'/%3E%3Cg stroke='%235E0099' stroke-opacity='0.35' stroke-width='8' stroke-linecap='round'%3E%3Cline x1='200' y1='120' x2='200' y2='260'/%3E%3Cline x1='155' y1='170' x2='245' y2='170'/%3E%3C/g%3E%3Ctext x='200' y='310' text-anchor='middle' fill='%234A007A' font-family='sans-serif' font-size='18' font-weight='600'%3EImage Unavailable%3C/text%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23F1EADF'/%3E%3Cg stroke='%23783D42' stroke-opacity='0.45' stroke-width='8' stroke-linecap='round'%3E%3Cline x1='200' y1='120' x2='200' y2='260'/%3E%3Cline x1='155' y1='170' x2='245' y2='170'/%3E%3C/g%3E%3Ctext x='200' y='310' text-anchor='middle' fill='%2344352E' font-family='sans-serif' font-size='18' font-weight='600'%3EImage Unavailable%3C/text%3E%3C/svg%3E";
 
 /**
  * Normalizes legacy DB subcategory typo ("10 beat rosaries") so UI filters and

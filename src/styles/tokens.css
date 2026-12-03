@@ -1,64 +1,73 @@
 /* =========================================================
-   SRI GAYATHRI RELIGIOUS — DESIGN TOKENS & GLOBAL BASE
+   SRI GAYATHRI RELIGIOUS — WARM IVORY & BURGUNDY DESIGN SYSTEM
    ========================================================= */
 
 :root {
-  /* Brand Royal Purple & Gold */
-  --color-brand-primary: #5e0099;
-  --color-brand-primary-dark: #4a007a;
-  --color-brand-primary-deeper: #240042;
-  --color-brand-primary-soft: #f4edf9;
+  /* Core Ivory, Brown, Burgundy & Antique Gold Palette */
+  --color-surface-page: #f8f5ef;
+  --color-surface-secondary: #f1eadf;
+  --color-surface-card: #fffefa;
+  --color-surface-muted: #f1eadf;
 
-  --color-brand-gold: #d4af37;
-  --color-brand-gold-hover: #c19b22;
-  --color-brand-gold-text: #8a6800; /* WCAG AA on white & cream surfaces */
-  --color-brand-gold-light: #f6e7b2;
+  --color-text-primary: #44352e;
+  --color-text-secondary: #786b60;
+  --color-text-muted: #786b60;
+  --color-text-inverse: #fffefa;
 
-  /* Surfaces & Borders */
-  --color-surface-page: #faf7fd;
-  --color-surface-card: #ffffff;
-  --color-surface-muted: #f5effa;
-  --color-border-subtle: #e6dcf2;
-  --color-border-strong: #d0c0e3;
+  --color-brand-primary: #783d42;
+  --color-brand-primary-dark: #603037;
+  --color-brand-primary-deeper: #44352e;
+  --color-brand-primary-soft: #f1eadf;
 
-  /* Text */
-  --color-text-primary: #240042;
-  --color-text-secondary: #3f3350;
-  --color-text-muted: #5f5470;
-  --color-text-inverse: #ffffff;
+  --color-brand-gold: #b08a4a;
+  --color-brand-gold-hover: #967238;
+  --color-brand-gold-text: #7a5c28;
+  --color-brand-gold-light: #e7ded1;
+
+  --color-border-subtle: #e7ded1;
+  --color-border-strong: #d5c7b6;
 
   /* Semantic States */
-  --color-success: #157347;
-  --color-success-bg: #e9f7ef;
-  --color-warning: #9a5b00;
-  --color-warning-bg: #fff6e0;
-  --color-danger: #b42318;
-  --color-danger-bg: #fef0f0;
-  --color-info: #4a007a;
-  --color-info-bg: #f4edf9;
+  --color-success: #246a45;
+  --color-success-bg: #eef7f1;
+  --color-warning: #8f5819;
+  --color-warning-bg: #fbf4e6;
+  --color-danger: #9e2a2b;
+  --color-danger-bg: #fdf1f1;
+  --color-info: #44352e;
+  --color-info-bg: #f1eadf;
 
   /* Typography */
   --font-sans: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
-  /* Radii & Shadows */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  /* Restrained Architectural Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
   --radius-pill: 999px;
 
-  --shadow-sm: 0 2px 8px rgba(36, 0, 66, 0.06);
-  --shadow-md: 0 8px 24px rgba(36, 0, 66, 0.1);
-  --shadow-lg: 0 16px 38px rgba(36, 0, 66, 0.14);
+  /* Subtle Warm Shadows */
+  --shadow-sm: 0 1px 4px rgba(68, 53, 46, 0.05);
+  --shadow-md: 0 6px 18px rgba(68, 53, 46, 0.08);
+  --shadow-lg: 0 12px 28px rgba(68, 53, 46, 0.12);
 
-  /* Layout */
-  --container-max: 1240px;
+  /* Consistent Container & Spacing */
+  --container-max: 1200px;
+  --page-gutter: 24px;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --page-gutter: 14px;
+  }
 }
 
 body {
   font-family: var(--font-sans);
   background-color: var(--color-surface-page);
   color: var(--color-text-primary);
-  line-height: 1.55;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -75,11 +84,73 @@ textarea {
   outline-offset: 2px;
 }
 
+/* Screen reader utility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* Shared icon SVG baseline */
 .ui-icon {
   display: inline-block;
   vertical-align: middle;
   flex-shrink: 0;
+}
+
+/* Crisp NotFound Fallback Card */
+.not-found-card {
+  max-width: 560px;
+  margin: 56px auto;
+  padding: 40px 28px;
+  text-align: center;
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.not-found-code {
+  color: var(--color-brand-gold);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+
+.not-found-title {
+  color: var(--color-text-primary);
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.not-found-desc {
+  color: var(--color-text-secondary);
+  margin-bottom: 24px;
+  font-size: 15px;
+}
+
+.not-found-home-btn {
+  display: inline-block;
+  padding: 11px 24px;
+  background: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14.5px;
+  transition: background 0.2s ease;
+}
+
+.not-found-home-btn:hover {
+  background: var(--color-brand-primary-dark);
 }
 
 /* Respect reduced motion user preference */

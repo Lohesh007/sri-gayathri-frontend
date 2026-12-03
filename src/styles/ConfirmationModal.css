@@ -1,37 +1,36 @@
-/* Dark glassmorphism overlay */
+/* Dark backdrop overlay */
 .modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
   width: 100vw;
   height: 100vh;
-  background: rgba(20, 10, 35, 0.65);
-  backdrop-filter: blur(8px);
+  background: rgba(68, 53, 46, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 16px;
   z-index: 9999;
-  animation: modalFadeIn 0.3s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
 }
 
 /* Modal box */
 .modal-box {
-  background: #ffffff;
-  width: 90%;
-  max-width: 440px;
-  padding: 35px 30px;
-  border-radius: 24px;
+  background: var(--color-surface-card);
+  width: 100%;
+  max-width: 430px;
+  padding: 28px 24px;
+  border-radius: var(--radius-lg);
   text-align: center;
-  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
-  border: 1px solid rgba(220, 210, 235, 0.8);
-  animation: modalPopIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--color-border-subtle);
+  border-top: 3px solid var(--color-brand-gold);
 }
 
 .modal-icon {
   margin: 0 auto 14px;
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  border-radius: var(--radius-md);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -53,150 +52,100 @@
 }
 
 .modal-icon.info {
-  background: var(--color-info-bg);
-  color: var(--color-info);
+  background: var(--color-surface-secondary);
+  color: var(--color-brand-primary);
 }
 
-/* Title styling */
 .modal-title {
-  font-size: 24px;
-  font-weight: 800;
-  color: #3b0066;
-  margin-bottom: 12px;
-  letter-spacing: -0.5px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 10px;
 }
 
-/* Message styling */
 .modal-message {
-  font-size: 16px;
+  font-size: 14.5px;
   line-height: 1.6;
-  color: #554466;
-  margin-bottom: 30px;
-  font-weight: 500;
+  color: var(--color-text-secondary);
+  margin-bottom: 24px;
 }
 
-/* Buttons Container */
 .modal-actions {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
-/* Base Confirm Button style */
 .confirm-btn {
-  color: white;
-  padding: 13px 28px;
+  color: var(--color-text-inverse);
+  padding: 10px 22px;
   border: none;
-  border-radius: 14px;
-  font-size: 15px;
-  font-weight: 700;
+  border-radius: var(--radius-sm);
+  font-size: 14.5px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  min-height: 42px;
+  transition: background 0.2s ease;
 }
 
-.confirm-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
-}
-
-.confirm-btn:active {
-  transform: translateY(0);
-}
-
-/* Confirm Button variants by type */
 .confirm-btn.success {
-  background: linear-gradient(135deg, #43a047, #2e7d32);
+  background: var(--color-success);
 }
 .confirm-btn.success:hover {
-  background: linear-gradient(135deg, #4caf50, #388e3c);
+  background: #1b5235;
 }
 
 .confirm-btn.error {
-  background: linear-gradient(135deg, #e53935, #c62828);
+  background: var(--color-danger);
 }
 .confirm-btn.error:hover {
-  background: linear-gradient(135deg, #ef5350, #d32f2f);
+  background: #7f1d1d;
 }
 
 .confirm-btn.warning {
-  background: #b45309;
+  background: var(--color-brand-primary);
 }
 .confirm-btn.warning:hover {
-  background: #92400e;
+  background: var(--color-brand-primary-dark);
 }
 
 .confirm-btn.info {
-  background: linear-gradient(135deg, var(--color-brand-primary-dark), var(--color-brand-primary));
+  background: var(--color-brand-primary);
 }
 .confirm-btn.info:hover {
-  background: var(--color-brand-primary-deeper);
+  background: var(--color-brand-primary-dark);
 }
 
-/* Cancel Button style */
 .cancel-btn {
-  background: #f1ecf6;
-  color: #665577;
-  padding: 13px 28px;
-  border: 1px solid #e2daeb;
-  border-radius: 14px;
-  font-size: 15px;
-  font-weight: 700;
+  background: var(--color-surface-secondary);
+  color: var(--color-text-primary);
+  padding: 10px 22px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 14.5px;
+  font-weight: 600;
+  min-height: 42px;
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+  transition: background 0.2s ease;
 }
 
 .cancel-btn:hover {
-  background: #e8def3;
-  color: #3b0066;
-  border-color: #cbd5e1;
-  transform: translateY(-2px);
+  background: var(--color-border-subtle);
 }
 
-.cancel-btn:active {
-  transform: translateY(0);
-}
-
-/* Animation Keyframes */
-@keyframes modalFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes modalPopIn {
-  from {
-    transform: scale(0.9);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-/* Responsive adjustments */
 @media (max-width: 480px) {
   .modal-box {
-    padding: 30px 20px;
-  }
-
-  .modal-title {
-    font-size: 21px;
-  }
-
-  .modal-message {
-    font-size: 15px;
-    margin-bottom: 25px;
+    padding: 24px 18px;
   }
 
   .modal-actions {
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
   }
 
-  .confirm-btn, .cancel-btn {
+  .confirm-btn,
+  .cancel-btn {
     width: 100%;
-    padding: 14px;
   }
 }

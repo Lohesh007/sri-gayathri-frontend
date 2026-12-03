@@ -215,9 +215,17 @@ const Home = () => {
 
   const activeCover = coverProducts[currentSlide];
 
+  const handlePrevSlide = () => {
+    setCurrentSlide((prev) => (prev === 0 ? coverProducts.length - 1 : prev - 1));
+  };
+
+  const handleNextSlide = () => {
+    setCurrentSlide((prev) => (prev + 1) % coverProducts.length);
+  };
+
   return (
     <div className="home-container">
-      {/* FEATURED COVER SLIDER HERO SECTION */}
+      {/* EDITORIAL BOUTIQUE HERO CARD */}
       <div className="cover-carousel-wrapper">
         <div
           className="hero-section cover-carousel-slide"
@@ -237,10 +245,16 @@ const Home = () => {
           <div className="hero-right-text">
             <div className="hero-brand-tagline">
               <img src={logo} alt={`${STORE_NAME} logo`} className="hero-mini-logo" />
-              <span>{STORE_NAME}</span>
+              <span>{STORE_NAME} · Velankanni</span>
             </div>
 
-            <span className="cover-badge">{activeCover.badge}</span>
+            <div className="hero-meta-row">
+              <span className="cover-badge">{activeCover.badge}</span>
+              <span className="hero-slide-counter">
+                0{currentSlide + 1} / 0{coverProducts.length}
+              </span>
+            </div>
+
             <h1 className="cover-title">{activeCover.name}</h1>
 
             <div className="cover-price-row">
@@ -256,22 +270,43 @@ const Home = () => {
               >
                 View Product →
               </button>
+              <Link to="/products" className="hero-browse-link">
+                Browse Catalog
+              </Link>
             </div>
           </div>
         </div>
 
-        {/* CAROUSEL INDICATOR DOTS */}
+        {/* CAROUSEL NAVIGATION CONTROLS */}
         <div className="carousel-dots-container">
-          {coverProducts.map((_, idx) => (
-            <button
-              key={idx}
-              type="button"
-              className={`carousel-dot ${currentSlide === idx ? "active" : ""}`}
-              onClick={() => setCurrentSlide(idx)}
-              aria-label={`Slide ${idx + 1}`}
-              aria-pressed={currentSlide === idx}
-            />
-          ))}
+          <button
+            type="button"
+            className="hero-nav-arrow"
+            onClick={handlePrevSlide}
+            aria-label="Previous featured item"
+          >
+            ‹
+          </button>
+          <div className="carousel-dots-group">
+            {coverProducts.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                className={`carousel-dot ${currentSlide === idx ? "active" : ""}`}
+                onClick={() => setCurrentSlide(idx)}
+                aria-label={`Slide ${idx + 1}`}
+                aria-pressed={currentSlide === idx}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            className="hero-nav-arrow"
+            onClick={handleNextSlide}
+            aria-label="Next featured item"
+          >
+            ›
+          </button>
         </div>
       </div>
 
@@ -285,13 +320,16 @@ const Home = () => {
               className="category-card"
               key={i}
             >
-              <div
-                className="category-bg-img"
-                style={{ backgroundImage: `url(${cat.img})` }}
-                aria-hidden="true"
-              />
+              <div className="category-thumb-frame">
+                <img
+                  src={cat.img}
+                  alt={cat.name}
+                  className="category-thumb-img"
+                  loading="lazy"
+                  onError={handleImageFallback}
+                />
+              </div>
               <div className="category-card-content">
-                <div className="category-icon" aria-hidden="true">{cat.icon}</div>
                 <h3>{cat.name}</h3>
                 <p>{cat.desc}</p>
               </div>
@@ -330,8 +368,8 @@ const Home = () => {
         </div>
       </section>
 
-      {/* FEATURED SELECTION */}
-      <section className="section">
+      {/* FEATURED SELECTION (DISTINCT SECONDARY CREAM SURFACE) */}
+      <section className="section section-secondary-band">
         <h2 className="section-title">Popular Devotional Items</h2>
         <div className="product-grid">
           {(popularProducts.length > 0 ? popularProducts : mockPopular).map((p, i) => (

@@ -1,70 +1,71 @@
-/* src/styles/AboutContact.css */
+/* src/styles/AboutContact.css — EDITORIAL WARM IVORY & BURGUNDY */
 
 .about-page-wrapper,
 .contact-page-wrapper {
   background: var(--color-surface-page);
   min-height: 100%;
   color: var(--color-text-primary);
-  padding-bottom: 56px;
+  padding-bottom: 48px;
 }
 
 .about-content-container,
 .page-container,
 .policy-content-container {
-  max-width: 1040px;
+  max-width: var(--container-max);
   margin: 0 auto;
-  padding: 0 18px;
+  padding: 0 var(--page-gutter);
 }
 
 .policy-content-container {
   max-width: 860px;
 }
 
-/* HERO HEADER */
+/* REFINED BOUTIQUE HEADER BAND */
 .about-hero {
-  background: linear-gradient(135deg, var(--color-brand-primary-deeper), var(--color-brand-primary-dark), var(--color-brand-primary));
-  color: var(--color-text-inverse);
+  background: var(--color-surface-secondary);
+  border-bottom: 1px solid var(--color-border-subtle);
+  border-top: 2px solid var(--color-brand-gold);
+  color: var(--color-text-primary);
   text-align: center;
-  padding: 56px 20px;
-  box-shadow: var(--shadow-md);
-  margin-bottom: 32px;
+  padding: 44px var(--page-gutter);
+  margin-bottom: 28px;
 }
 
 .about-hero-title {
-  font-size: 34px;
-  font-weight: 800;
-  color: var(--color-brand-gold-light);
-  margin-bottom: 10px;
-  letter-spacing: -0.4px;
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 8px;
+  letter-spacing: -0.015em;
 }
 
 .about-hero-subtitle {
-  font-size: 16.5px;
-  max-width: 680px;
+  font-size: 16px;
+  max-width: 660px;
   margin: 0 auto;
-  color: #f4edf9;
+  color: var(--color-text-secondary);
   line-height: 1.6;
 }
 
-/* CARDS */
+/* CONTENT & POLICY CARDS */
 .about-card,
 .page-container {
   background: var(--color-surface-card);
-  border-radius: var(--radius-lg);
-  padding: 30px;
+  border-radius: var(--radius-md);
+  padding: 28px;
   box-shadow: var(--shadow-sm);
   border: 1px solid var(--color-border-subtle);
-  margin-bottom: 24px;
+  margin-bottom: 22px;
   min-width: 0;
 }
 
 .about-section-title,
 .page-title,
 .policy-heading {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
-  color: var(--color-brand-primary);
-  border-left: 4px solid var(--color-brand-gold);
+  color: var(--color-text-primary);
+  border-left: 3px solid var(--color-brand-gold);
   padding-left: 12px;
   margin-bottom: 14px;
   text-align: left;
@@ -74,7 +75,7 @@
 }
 
 .policy-heading {
-  font-size: 20px;
+  font-size: 18.5px;
 }
 
 .inline-gold-icon {
@@ -83,20 +84,20 @@
 }
 
 .about-card p {
-  font-size: 15.5px;
+  font-size: 15px;
   line-height: 1.7;
   color: var(--color-text-secondary);
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .about-card p:last-child {
   margin-bottom: 0;
 }
 
-/* PILLARS & PURCHASE CHANNELS (UNIFORM ROYAL PURPLE + GOLD CARDS) */
+/* PILLARS & PURCHASE CHANNELS */
 .about-pillars-section,
 .about-purchase-section {
-  margin: 34px 0;
+  margin: 30px 0;
 }
 
 .about-pillars-grid,
@@ -104,31 +105,30 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 
 .about-pillar-card,
 .purchase-channel-card {
   background: var(--color-surface-card);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   text-align: center;
   border: 1px solid var(--color-border-subtle);
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   height: 100%;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .about-pillar-card:hover,
 .purchase-channel-card:hover {
-  transform: translateY(-3px);
   border-color: var(--color-brand-gold);
   box-shadow: var(--shadow-md);
 }
 
 .about-card-content {
-  padding: 26px 20px;
+  padding: 24px 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -138,29 +138,29 @@
 
 .pillar-icon,
 .channel-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--color-brand-primary-soft);
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-secondary);
   color: var(--color-brand-primary);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   border: 1px solid var(--color-border-subtle);
 }
 
 .about-pillar-card h3,
 .purchase-channel-card h3 {
-  font-size: 18px;
-  color: var(--color-brand-primary);
+  font-size: 17px;
+  color: var(--color-text-primary);
   font-weight: 700;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .about-pillar-card p,
 .purchase-channel-card p {
-  font-size: 14.5px;
+  font-size: 14px;
   color: var(--color-text-secondary);
   line-height: 1.55;
   margin-bottom: 16px;
@@ -170,15 +170,15 @@
 .collections-bullet-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 24px;
-  margin-top: 14px;
+  gap: 12px 24px;
+  margin-top: 12px;
 }
 
 .bullet-col p {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .bullet-col svg {
@@ -188,7 +188,7 @@
 .about-explore-row {
   display: flex;
   justify-content: center;
-  margin-top: 22px;
+  margin-top: 20px;
 }
 
 .about-explore-btn,
@@ -196,26 +196,28 @@
   background: var(--color-brand-primary);
   color: var(--color-text-inverse);
   border: none;
-  padding: 11px 24px;
-  border-radius: var(--radius-pill);
-  font-weight: 700;
+  padding: 10px 20px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
   text-decoration: none;
-  font-size: 14.5px;
-  display: inline-block;
-  transition: background 0.2s ease, transform 0.2s ease;
+  font-size: 14px;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease;
 }
 
 .about-explore-btn:hover,
 .channel-action-btn:hover {
-  background: var(--color-brand-primary-deeper);
-  transform: translateY(-2px);
+  background: var(--color-brand-primary-dark);
 }
 
 .purchase-subtitle {
-  font-size: 15.5px;
-  color: var(--color-text-muted);
-  max-width: 620px;
-  margin: 0 auto 22px;
+  font-size: 15px;
+  color: var(--color-text-secondary);
+  max-width: 600px;
+  margin: 0 auto 18px;
   line-height: 1.5;
 }
 
@@ -223,7 +225,7 @@
 .contact-grid-row {
   display: grid;
   grid-template-columns: 1fr 1.25fr;
-  gap: 24px;
+  gap: 22px;
   align-items: flex-start;
 }
 
@@ -235,7 +237,12 @@
 
 .contact-item-row {
   margin-bottom: 10px;
-  font-size: 15px;
+  font-size: 14.5px;
+  color: var(--color-text-secondary);
+}
+
+.contact-item-row strong {
+  color: var(--color-text-primary);
 }
 
 .contact-item-row a,
@@ -248,7 +255,7 @@
 .contact-item-row a:hover,
 .policy-card a:hover {
   text-decoration: underline;
-  color: var(--color-brand-primary-deeper);
+  color: var(--color-brand-primary-dark);
 }
 
 .styled-link {
@@ -271,27 +278,26 @@
   font-size: 13.5px;
   font-weight: 600;
   color: var(--color-text-primary);
-  margin-bottom: -4px;
+  margin-bottom: -2px;
 }
 
 .contact-form input,
 .contact-form textarea {
   width: 100%;
-  padding: 12px 14px;
-  border: 1.5px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  font-size: 15px;
+  padding: 11px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 14.5px;
   outline: none;
   background: var(--color-surface-page);
   color: var(--color-text-primary);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, background 0.2s ease;
 }
 
 .contact-form input:focus,
 .contact-form textarea:focus {
-  border-color: var(--color-brand-primary);
+  border-color: var(--color-brand-gold);
   background: var(--color-surface-card);
-  box-shadow: 0 0 0 3px rgba(94, 0, 153, 0.12);
 }
 
 .contact-form textarea {
@@ -300,15 +306,14 @@
 }
 
 .contact-char-counter {
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   text-align: right;
   display: block;
-  margin-top: -4px;
+  margin-top: -2px;
   margin-bottom: 4px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
-/* Prevent 304px reCAPTCHA widget from overflowing narrow viewports (320px/375px) */
 .recaptcha-fit-wrapper {
   width: 100%;
   max-width: 100%;
@@ -330,18 +335,18 @@
   background: var(--color-brand-primary);
   color: var(--color-text-inverse);
   border: none;
-  padding: 13px 20px;
-  font-size: 16px;
-  font-weight: 700;
-  border-radius: var(--radius-pill);
+  padding: 12px 20px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  min-height: 44px;
   margin-top: 4px;
-  transition: background 0.2s ease, transform 0.2s ease;
+  transition: background 0.2s ease;
 }
 
 .submit-btn:hover:not(:disabled) {
-  background: var(--color-brand-primary-deeper);
-  transform: translateY(-2px);
+  background: var(--color-brand-primary-dark);
 }
 
 .submit-btn:disabled {
@@ -352,14 +357,13 @@
 .text-center {
   text-align: center;
   justify-content: center;
+  border-left: none;
+  padding-left: 0;
 }
 
 @media (max-width: 900px) {
   .about-pillars-grid,
-  .purchase-channels-grid {
-    grid-template-columns: 1fr;
-  }
-
+  .purchase-channels-grid,
   .contact-grid-row {
     grid-template-columns: 1fr;
   }
@@ -367,32 +371,26 @@
 
 @media (max-width: 600px) {
   .about-hero {
-    padding: 40px 16px;
-    margin-bottom: 24px;
+    padding: 30px var(--page-gutter);
+    margin-bottom: 20px;
   }
 
   .about-hero-title {
-    font-size: 26px;
+    font-size: 24px;
   }
 
   .about-hero-subtitle {
-    font-size: 14.5px;
-  }
-
-  .about-content-container,
-  .policy-content-container {
-    padding: 0 12px;
+    font-size: 14px;
   }
 
   .about-card,
   .page-container {
     padding: 20px 16px;
-    border-radius: var(--radius-md);
   }
 
   .about-section-title,
   .policy-heading {
-    font-size: 19px;
+    font-size: 18px;
   }
 
   .collections-bullet-grid {
