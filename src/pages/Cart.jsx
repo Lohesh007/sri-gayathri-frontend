@@ -13,6 +13,11 @@ import {
   isValidIndianPincode,
 } from "../utils/productHelpers";
 import {
+  ESTIMATED_DELIVERY_DISCLAIMER,
+  formatDeliveryEstimateSummary,
+} from "../utils/deliveryZones";
+import DeliveryLocationFallback from "../components/DeliveryLocationFallback";
+import {
   MapPinIcon,
   CartIcon,
   EditIcon,
@@ -49,6 +54,10 @@ const Cart = () => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [pincodeInput, setPincodeInput] = useState("");
+  const [selectedState, setSelectedState] = useState("");
+  const [selectedDistrict, setSelectedDistrict] = useState("");
+  const [showLocationFallback, setShowLocationFallback] = useState(false);
+  const [zoneCatalog, setZoneCatalog] = useState(null);
   const [deliveryEstimate, setDeliveryEstimate] = useState({ status: "idle", data: null });
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [isPaying, setIsPaying] = useState(false);
@@ -124,13 +133,31 @@ const Cart = () => {
   const userAddressText = user?.address || "";
 
   useEffect(() => {
+    if ((!showLocationFallback && deliveryEstimate.status !== "missing_pincode") || zoneCatalog) {
+      return;
+    }
+    let cancelled = false;
+    API.get("/orders/delivery-zones")
+      .then((res) => {
+        if (!cancelled && res?.data?.districtsByState) {
+          setZoneCatalog(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [showLocationFallback, deliveryEstimate.status, zoneCatalog]);
+
+  useEffect(() => {
     if (editing || !user || cart.length === 0) return;
-    if (!isValidIndianPincode(resolvedPincode)) {
+    const validPin = isValidIndianPincode(resolvedPincode) ? resolvedPincode : "";
+    if (!validPin && !selectedState) {
       setDeliveryEstimate({ status: "missing_pincode", data: null });
       return;
     }
 
-    const cacheKey = `${resolvedPincode}|${userAddressText.trim()}`;
+    const cacheKey = `${validPin}|${selectedState}|${selectedDistrict}|${userAddressText.trim()}`;
     const cached = estimateCacheRef.current.get(cacheKey);
     if (cached) {
       setDeliveryEstimate({ status: "ready", data: cached });
@@ -141,26 +168,35 @@ const Cart = () => {
     const fetchEstimate = async () => {
       setDeliveryEstimate({ status: "loading", data: null });
       try {
+        const payload = { address: userAddressText };
+        if (validPin) payload.pincode = validPin;
+        if (selectedState) payload.state = selectedState;
+        if (selectedDistrict) payload.district = selectedDistrict;
+
         const res = await API.post(
           "/orders/delivery-estimate",
-          { pincode: resolvedPincode, address: userAddressText },
+          payload,
           { headers: { Authorization: `Bearer ${token}` } }
         );
         if (!cancelled) {
           const estimateData = res?.data || null;
           if (estimateData?.available) {
             estimateCacheRef.current.set(cacheKey, estimateData);
+          } else if (estimateData?.canSelectLocationFallback) {
+            setShowLocationFallback(true);
           }
           setDeliveryEstimate({ status: "ready", data: estimateData });
         }
       } catch (err) {
         if (!cancelled) {
+          setShowLocationFallback(true);
           setDeliveryEstimate({
             status: "ready",
             data: err?.response?.data || {
               available: false,
+              canSelectLocationFallback: true,
               message:
-                "Live delivery estimate is currently unavailable (5–10 days within 1,000 km; 10–12 days at 1,000 km+ from Velankanni). You may still proceed with your order.",
+                "Delivery estimate is currently unavailable for this PIN. You may select your State & District below or proceed with your order.",
             },
           });
         }
@@ -171,7 +207,7 @@ const Cart = () => {
     return () => {
       cancelled = true;
     };
-  }, [confirmOpen, editing, resolvedPincode, userAddressText, user, cart.length, token]);
+  }, [confirmOpen, editing, resolvedPincode, selectedState, selectedDistrict, userAddressText, user, cart.length, token]);
 
   // Quantity update
   const updateQty = async (id, qty) => {
@@ -365,6 +401,8 @@ const Cart = () => {
             {
               deliveryInstructions,
               pincode: isValidIndianPincode(resolvedPincode) ? resolvedPincode : undefined,
+              state: selectedState || undefined,
+              district: selectedDistrict || undefined,
               expectedSubtotal: subtotal,
               expectedShippingCharge: shippingCharge,
               expectedTotalAmount: totalAmount,
@@ -403,9 +441,14 @@ const Cart = () => {
                   Number(placedOrder?.shippingCharge ?? shippingCharge) === 0
                     ? "Free (₹0)"
                     : `₹${placedOrder?.shippingCharge ?? shippingCharge}`;
-                const estLabel =
-                  placedOrder?.deliveryEstimate?.label ||
-                  (deliveryEstimate.data?.available ? deliveryEstimate.data.label : "");
+                const estimateSummary = formatDeliveryEstimateSummary(
+                  placedOrder?.deliveryEstimate?.label
+                    ? placedOrder.deliveryEstimate
+                    : deliveryEstimate.data?.available
+                      ? deliveryEstimate.data
+                      : null
+                );
+                const estLabel = estimateSummary.detailText || estimateSummary.label;
                 const confirmationMessage = placedOrder?._id
                   ? `Order #${String(placedOrder._id).slice(-6)} placed successfully! Subtotal: ₹${placedOrder.subtotal ?? subtotal}, Shipping: ${shippingText}, Total Paid: ₹${placedOrder.totalAmount ?? totalAmount}${estLabel ? `. Estimated Delivery: ${estLabel}` : ""}.`
                   : "Order placed successfully!";
@@ -537,15 +580,17 @@ const Cart = () => {
               Add ₹{FREE_SHIPPING_THRESHOLD - subtotal} more for free shipping on orders ₹1,000 and above.
             </p>
           )}
-          {deliveryEstimate.data?.available && (
-            <p className="cart-shipping-hint">
-              <strong>Estimated Delivery ({deliveryEstimate.data.pincode || resolvedPincode}):</strong>{" "}
-              {deliveryEstimate.data.label}
-              {typeof deliveryEstimate.data.distanceKm === "number"
-                ? ` (${deliveryEstimate.data.distanceKm} km from Velankanni)`
-                : ""}
-            </p>
-          )}
+          {deliveryEstimate.data?.available && (() => {
+            const summary = formatDeliveryEstimateSummary(deliveryEstimate.data);
+            return (
+              <p className="cart-shipping-hint">
+                <strong>
+                  Estimated Delivery ({deliveryEstimate.data.pincode || summary.locationText || resolvedPincode}):
+                </strong>{" "}
+                {summary.detailText} · Estimates only, not guaranteed.
+              </p>
+            );
+          })()}
           <p><strong>Total:</strong> ₹{totalAmount}</p>
 
           <button type="button" className="gold-btn" onClick={() => setConfirmOpen(true)}>
@@ -588,25 +633,54 @@ const Cart = () => {
                 <div className="checkout-estimate-box" aria-label="Estimated delivery timeframe">
                   {deliveryEstimate.status === "loading" ? (
                     <p style={{ margin: 0 }}>
-                      <strong>Estimated Delivery:</strong> Checking distance from Velankanni...
+                      <strong>Estimated Delivery:</strong> Checking zone from Velankanni...
                     </p>
-                  ) : deliveryEstimate.data?.available ? (
-                    <p style={{ margin: 0 }}>
-                      <strong>Estimated Delivery:</strong> {deliveryEstimate.data.label}
-                      {typeof deliveryEstimate.data.distanceKm === "number"
-                        ? ` (${deliveryEstimate.data.distanceKm} km from Velankanni)`
-                        : ""}
-                    </p>
-                  ) : deliveryEstimate.status === "missing_pincode" ? (
-                    <p style={{ margin: 0 }}>
-                      <strong>Estimated Delivery:</strong> Enter a valid 6-digit PIN code in Edit Details to check delivery timeframe (5–10 days within 1,000 km; 10–12 days at 1,000 km+).
-                    </p>
+                  ) : deliveryEstimate.data?.available ? (() => {
+                    const summary = formatDeliveryEstimateSummary(deliveryEstimate.data);
+                    return (
+                      <div>
+                        <p style={{ margin: 0 }}>
+                          <strong>Estimated Delivery:</strong> {summary.detailText}
+                        </p>
+                        <p className="checkout-estimate-disclaimer">
+                          {ESTIMATED_DELIVERY_DISCLAIMER}
+                        </p>
+                      </div>
+                    );
+                  })() : deliveryEstimate.status === "missing_pincode" ? (
+                    <div>
+                      <p style={{ margin: 0 }}>
+                        <strong>Estimated Delivery:</strong> Enter a valid 6-digit PIN code in Edit Details, or select your State &amp; District below.
+                      </p>
+                      <DeliveryLocationFallback
+                        idPrefix="checkout-delivery-fallback"
+                        states={zoneCatalog?.states}
+                        districtsByState={zoneCatalog?.districtsByState}
+                        selectedState={selectedState}
+                        selectedDistrict={selectedDistrict}
+                        onStateChange={setSelectedState}
+                        onDistrictChange={setSelectedDistrict}
+                      />
+                    </div>
                   ) : (
-                    <p style={{ margin: 0 }}>
-                      <strong>Estimated Delivery:</strong>{" "}
-                      {deliveryEstimate.data?.message ||
-                        "Delivery estimate unavailable (5–10 days within 1,000 km; 10–12 days at 1,000 km+ from Velankanni). You may proceed with your order."}
-                    </p>
+                    <div>
+                      <p style={{ margin: 0 }}>
+                        <strong>Estimated Delivery:</strong>{" "}
+                        {deliveryEstimate.data?.message ||
+                          "Delivery estimate unavailable for this PIN code. You may select your State & District below or proceed with your order."}
+                      </p>
+                      {(showLocationFallback || deliveryEstimate.data?.canSelectLocationFallback) && (
+                        <DeliveryLocationFallback
+                          idPrefix="checkout-delivery-fallback"
+                          states={zoneCatalog?.states}
+                          districtsByState={zoneCatalog?.districtsByState}
+                          selectedState={selectedState}
+                          selectedDistrict={selectedDistrict}
+                          onStateChange={setSelectedState}
+                          onDistrictChange={setSelectedDistrict}
+                        />
+                      )}
+                    </div>
                   )}
                 </div>
 

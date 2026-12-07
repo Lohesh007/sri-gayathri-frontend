@@ -407,7 +407,7 @@ test("Home renders fewer than 4 catalog products without duplicating items", asy
   ).toBe(2);
 });
 
-test("ProductDetails shows cart-level shipping fee rule and estimated delivery ranges", async () => {
+test("ProductDetails shows cart-level shipping fee rule and 5 offline delivery zone timeframes", async () => {
   API.get.mockImplementation((url) => {
     if (url === "/products/p-ship") {
       return Promise.resolve({
@@ -446,12 +446,15 @@ test("ProductDetails shows cart-level shipping fee rule and estimated delivery r
   expect(
     screen.getByText(/₹50 shipping charge applies to orders below ₹1,000\. Free shipping on orders of ₹1,000 and above\./i)
   ).toBeInTheDocument();
-  expect(screen.getByText(/Within 1,000 km: 5–10 days\./i)).toBeInTheDocument();
-  expect(screen.getByText(/1,000 km and above: 10–12 days\./i)).toBeInTheDocument();
-  expect(screen.getByText(/Final delivery estimate is verified at checkout using your delivery PIN code\./i)).toBeInTheDocument();
+  expect(screen.getByText(/Nagapattinam & nearby districts: 3–5 days\./i)).toBeInTheDocument();
+  expect(screen.getByText(/Rest of Tamil Nadu: 5–7 days\./i)).toBeInTheDocument();
+  expect(screen.getByText(/Nearby states: 6–8 days\./i)).toBeInTheDocument();
+  expect(screen.getByText(/Other Indian states: 8–12 days\./i)).toBeInTheDocument();
+  expect(screen.getByText(/Remote locations: 11–15 days\./i)).toBeInTheDocument();
+  expect(screen.getByText(/Delivery timeframes are estimates only, not guaranteed delivery dates\./i)).toBeInTheDocument();
 });
 
-test("ProductDetails calculates PIN delivery estimate from backend, caches repeated lookups, and handles unavailable API", async () => {
+test("ProductDetails calculates PIN delivery zones from backend, caches lookups, and supports State/District fallback on unknown PIN", async () => {
   API.get.mockImplementation((url) => {
     if (url === "/products/p-pin") {
       return Promise.resolve({
@@ -467,6 +470,14 @@ test("ProductDetails calculates PIN delivery estimate from backend, caches repea
         },
       });
     }
+    if (url === "/orders/delivery-zones") {
+      return Promise.resolve({
+        data: {
+          states: ["TAMIL NADU", "KERALA"],
+          districtsByState: { "TAMIL NADU": ["NAGAPATTINAM", "CHENNAI"], KERALA: ["ERNAKULAM"] },
+        },
+      });
+    }
     return Promise.resolve({ data: [] });
   });
 
@@ -476,16 +487,52 @@ test("ProductDetails calculates PIN delivery estimate from backend, caches repea
       deliveryPostCount += 1;
       if (body.pincode === "600001") {
         return Promise.resolve({
-          data: { available: true, status: "calculated", pincode: "600001", distanceKm: 340, label: "5–10 days" },
+          data: {
+            available: true,
+            status: "calculated",
+            pincode: "600001",
+            district: "CHENNAI",
+            state: "TAMIL NADU",
+            zone: "tamil_nadu",
+            zoneName: "Rest of Tamil Nadu",
+            label: "5–7 days",
+          },
         });
       }
       if (body.pincode === "110001") {
         return Promise.resolve({
-          data: { available: true, status: "calculated", pincode: "110001", distanceKm: 2350, label: "10–12 days" },
+          data: {
+            available: true,
+            status: "calculated",
+            pincode: "110001",
+            district: "NEW DELHI",
+            state: "DELHI",
+            zone: "other_states",
+            zoneName: "Other Indian States",
+            label: "8–12 days",
+          },
+        });
+      }
+      if (body.state === "KERALA") {
+        return Promise.resolve({
+          data: {
+            available: true,
+            status: "calculated",
+            district: body.district || null,
+            state: "KERALA",
+            zone: "nearby_states",
+            zoneName: "Nearby States",
+            label: "6–8 days",
+          },
         });
       }
       return Promise.resolve({
-        data: { available: false, status: "unavailable", message: "Delivery estimate is temporarily unavailable right now." },
+        data: {
+          available: false,
+          status: "unavailable",
+          canSelectLocationFallback: true,
+          message: "PIN code 999999 was not found in our offline postal dataset.",
+        },
       });
     }
     return Promise.resolve({ data: {} });
@@ -507,32 +554,41 @@ test("ProductDetails calculates PIN delivery estimate from backend, caches repea
 
   expect(await screen.findByRole("heading", { name: "Velankanni Brass Cross" })).toBeInTheDocument();
   const pinInput = screen.getByLabelText(/Enter 6-digit delivery PIN code/i);
-  const checkBtn = screen.getByRole("button", { name: /Check/i });
+  const checkBtn = screen.getByRole("button", { name: /^Check$/i });
 
-  // < 1000 km -> 5–10 days
+  // Tamil Nadu PIN -> 5–7 days + District/State + Zone
   fireEvent.change(pinInput, { target: { value: "600001" } });
   fireEvent.click(checkBtn);
-  const nearResult = await screen.findByText(/340 km from Velankanni/i);
-  expect(nearResult).toHaveTextContent(/Estimated delivery to 600001: 5–10 days/i);
+  const tnResult = await screen.findByText(/Chennai, Tamil Nadu/i);
+  expect(tnResult).toHaveTextContent(/Estimated delivery to 600001 \(Chennai, Tamil Nadu\): 5–7 days · Rest of Tamil Nadu/i);
   expect(deliveryPostCount).toBe(1);
 
   // Repeat same PIN hits local cache (no duplicate API call)
   fireEvent.click(checkBtn);
   expect(deliveryPostCount).toBe(1);
 
-  // >= 1000 km -> 10–12 days
+  // Delhi PIN -> 8–12 days
   fireEvent.change(pinInput, { target: { value: "110001" } });
   fireEvent.click(checkBtn);
-  const farResult = await screen.findByText(/2350 km from Velankanni/i);
-  expect(farResult).toHaveTextContent(/Estimated delivery to 110001: 10–12 days/i);
+  const delhiResult = await screen.findByText(/New Delhi, Delhi/i);
+  expect(delhiResult).toHaveTextContent(/Estimated delivery to 110001 \(New Delhi, Delhi\): 8–12 days/i);
 
-  // Unavailable provider response shows honest unavailable message without crashing
-  fireEvent.change(pinInput, { target: { value: "500001" } });
+  // Unknown PIN prompts State/District fallback without guessing
+  fireEvent.change(pinInput, { target: { value: "999999" } });
   fireEvent.click(checkBtn);
-  expect(await screen.findByText(/temporarily unavailable/i)).toBeInTheDocument();
+  expect(await screen.findByText(/was not found in our offline postal dataset/i)).toBeInTheDocument();
+
+  const stateSelect = await screen.findByLabelText(/Select delivery state/i);
+  fireEvent.change(stateSelect, { target: { value: "KERALA" } });
+  const districtSelect = await screen.findByLabelText(/Select delivery district/i);
+  fireEvent.change(districtSelect, { target: { value: "ERNAKULAM" } });
+  fireEvent.click(screen.getByRole("button", { name: /Check State/i }));
+
+  const keralaResult = await screen.findByText(/· Nearby States/i);
+  expect(keralaResult).toHaveTextContent(/Estimated delivery to Ernakulam, Kerala: 6–8 days · Nearby States/i);
 });
 
-test("Cart recalculates shipping from ₹50 to Free at ₹1,000 and shows delivery estimate before payment", async () => {
+test("Cart recalculates shipping from ₹50 to Free at ₹1,000 and shows zone delivery estimate before payment", async () => {
   sessionStorage.setItem("token", "tok");
   API.get.mockImplementation((url) => {
     if (url === "/cart") {
@@ -565,8 +621,11 @@ test("Cart recalculates shipping from ₹50 to Free at ₹1,000 and shows delive
         data: {
           available: true,
           status: "calculated",
-          distanceKm: 350,
-          label: "5–10 days",
+          district: "CHENNAI",
+          state: "TAMIL NADU",
+          zone: "tamil_nadu",
+          zoneName: "Rest of Tamil Nadu",
+          label: "5–7 days",
         },
       });
     }
@@ -587,15 +646,69 @@ test("Cart recalculates shipping from ₹50 to Free at ₹1,000 and shows delive
   expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Shipping: Free (₹0)")).toBeInTheDocument();
   expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Total: ₹1000")).toBeInTheDocument();
 
-  // Open checkout confirmation modal -> delivery estimate & price breakdown visible before paying (and reuses cached estimate)
+  // Open checkout confirmation modal -> delivery zone estimate & disclaimer visible before paying
   fireEvent.click(screen.getByRole("button", { name: /Proceed to Checkout/i }));
   const confirmDialog = await screen.findByRole("dialog");
-  expect(await within(confirmDialog).findByText(/5–10 days/i)).toBeInTheDocument();
+  expect(await within(confirmDialog).findByText(/5–7 days \(Chennai, Tamil Nadu · Rest of Tamil Nadu\)/i)).toBeInTheDocument();
+  expect(within(confirmDialog).getByText(/estimates only, not guaranteed delivery dates/i)).toBeInTheDocument();
   expect(within(confirmDialog).getByText(/PIN Code:/i)).toBeInTheDocument();
   expect(within(confirmDialog).getByText(/Total Payable:/i)).toHaveTextContent("₹1000");
 });
 
-test("Orders and AdminOrders display subtotal, shipping charge, total, and persisted delivery estimate", async () => {
+test("Cart shows State/District fallback when checkout address lacks PIN and resolves zone estimate cleanly", async () => {
+  sessionStorage.setItem("token", "tok");
+  API.get.mockImplementation((url) => {
+    if (url === "/cart") {
+      return Promise.resolve({
+        data: {
+          items: [
+            {
+              _id: "c-nopin",
+              productId: { _id: "p1", stock: 5, price: 650 },
+              name: "Holy Statue",
+              price: 650,
+              quantity: 1,
+              image: "https://example.com/statue.jpg",
+            },
+          ],
+        },
+      });
+    }
+    if (url === "/users/profile") {
+      return Promise.resolve({
+        data: { username: "Devotee", mobile: "9876543210", address: "MG Road, Kochi" },
+      });
+    }
+    return Promise.resolve({ data: [] });
+  });
+  API.post.mockImplementation((url, body) => {
+    if (url === "/orders/delivery-estimate" && body.state === "KERALA") {
+      return Promise.resolve({
+        data: {
+          available: true,
+          status: "calculated",
+          state: "KERALA",
+          zone: "nearby_states",
+          zoneName: "Nearby States",
+          label: "6–8 days",
+        },
+      });
+    }
+    return Promise.resolve({ data: { available: false, status: "unavailable" } });
+  });
+
+  renderWithAppProviders(<Cart />, { authOverrides: { token: "tok" } });
+  expect(await screen.findByText("Holy Statue")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: /Proceed to Checkout/i }));
+  const confirmDialog = await screen.findByRole("dialog");
+  const stateSelect = await within(confirmDialog).findByLabelText(/Select delivery state/i);
+  fireEvent.change(stateSelect, { target: { value: "KERALA" } });
+
+  expect(await within(confirmDialog).findByText(/6–8 days \(Kerala · Nearby States\)/i)).toBeInTheDocument();
+});
+
+test("Orders and AdminOrders display subtotal, shipping charge, total, and persisted zone delivery estimate", async () => {
   sessionStorage.setItem("token", "tok");
   const sampleOrder = {
     _id: "6b10e7885ebf097d012c91aa",
@@ -607,7 +720,14 @@ test("Orders and AdminOrders display subtotal, shipping charge, total, and persi
     mobile: "9876543210",
     address: "MG Road, Bengaluru 560001",
     pincode: "560001",
-    deliveryEstimate: { status: "calculated", label: "5–10 days", distanceKm: 410 },
+    deliveryEstimate: {
+      status: "calculated",
+      label: "6–8 days",
+      zone: "nearby_states",
+      zoneName: "Nearby States",
+      district: "BENGALURU URBAN",
+      state: "KARNATAKA",
+    },
     items: [
       { _id: "oi1", productId: "p1", name: "Bronze Bell", price: 999, quantity: 1, image: "https://example.com/b.jpg" },
     ],
@@ -626,7 +746,8 @@ test("Orders and AdminOrders display subtotal, shipping charge, total, and persi
   expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Subtotal: ₹999")).toBeInTheDocument();
   expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Shipping: ₹50")).toBeInTheDocument();
   expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Total Amount: ₹1049")).toBeInTheDocument();
-  expect(screen.getByText(/5–10 days \(410 km from Velankanni\)/i)).toBeInTheDocument();
+  expect(screen.getByText(/6–8 days \(Bengaluru Urban, Karnataka · Nearby States\)/i)).toBeInTheDocument();
+  expect(screen.getByText(/\(Estimate only, not guaranteed\)/i)).toBeInTheDocument();
   unmount();
 
   renderWithAppProviders(<AdminOrders />, {
@@ -636,5 +757,5 @@ test("Orders and AdminOrders display subtotal, shipping charge, total, and persi
   expect(screen.getByText(/Subtotal: ₹999/i)).toBeInTheDocument();
   expect(screen.getByText(/Shipping: ₹50/i)).toBeInTheDocument();
   expect(screen.getByText(/PIN: 560001/i)).toBeInTheDocument();
-  expect(screen.getByText(/Est\. Delivery: 5–10 days/i)).toBeInTheDocument();
+  expect(screen.getByText(/Est\. Delivery: 6–8 days \(Bengaluru Urban, Karnataka · Nearby States\)/i)).toBeInTheDocument();
 });

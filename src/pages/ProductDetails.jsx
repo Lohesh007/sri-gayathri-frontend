@@ -14,6 +14,12 @@ import {
   isValidIndianPincode,
 } from "../utils/productHelpers";
 import {
+  DELIVERY_ZONE_GUIDES,
+  ESTIMATED_DELIVERY_DISCLAIMER,
+  formatDeliveryEstimateSummary,
+} from "../utils/deliveryZones";
+import DeliveryLocationFallback from "../components/DeliveryLocationFallback";
+import {
   TruckIcon,
   ShieldCheckIcon,
   LockIcon,
@@ -40,6 +46,10 @@ const ProductDetails = () => {
   const [newComment, setNewComment] = useState("");
   const [qty, setQty] = useState(1);
   const [pincodeInput, setPincodeInput] = useState("");
+  const [selectedState, setSelectedState] = useState("");
+  const [selectedDistrict, setSelectedDistrict] = useState("");
+  const [showLocationFallback, setShowLocationFallback] = useState(false);
+  const [zoneCatalog, setZoneCatalog] = useState(null);
   const [deliveryState, setDeliveryState] = useState({ status: "idle", data: null, error: "" });
   const estimateCacheRef = useRef(new Map());
 
@@ -50,19 +60,21 @@ const ProductDetails = () => {
     }
   }, [user, pincodeInput]);
 
-  const checkDeliveryByPincode = async (e) => {
-    e.preventDefault();
-    const cleanPin = String(pincodeInput || "").trim();
-    if (!isValidIndianPincode(cleanPin)) {
-      setDeliveryState({
-        status: "invalid",
-        data: null,
-        error: "Please enter a valid 6-digit Indian PIN code.",
-      });
-      return;
+  const ensureZoneCatalog = async () => {
+    if (zoneCatalog) return;
+    try {
+      const res = await API.get("/orders/delivery-zones");
+      if (res?.data && res.data.districtsByState) {
+        setZoneCatalog(res.data);
+      }
+    } catch {
+      // Static state list and default district fallback remain active offline
     }
+  };
 
-    const cached = estimateCacheRef.current.get(cleanPin);
+  const runDeliveryLookup = async ({ pincode = "", state = "", district = "" }) => {
+    const cacheKey = `${pincode}|${state}|${district}`;
+    const cached = estimateCacheRef.current.get(cacheKey);
     if (cached) {
       setDeliveryState({ status: "ready", data: cached, error: "" });
       return;
@@ -70,23 +82,68 @@ const ProductDetails = () => {
 
     try {
       setDeliveryState({ status: "loading", data: null, error: "" });
-      const res = await API.post("/orders/delivery-estimate", { pincode: cleanPin });
+      const payload = {};
+      if (pincode) payload.pincode = pincode;
+      if (state) payload.state = state;
+      if (district) payload.district = district;
+
+      const res = await API.post("/orders/delivery-estimate", payload);
       const data = res?.data || null;
       if (data?.available) {
-        estimateCacheRef.current.set(cleanPin, data);
+        estimateCacheRef.current.set(cacheKey, data);
+      } else if (data?.canSelectLocationFallback) {
+        setShowLocationFallback(true);
+        ensureZoneCatalog();
       }
       setDeliveryState({ status: "ready", data, error: "" });
     } catch (err) {
+      setShowLocationFallback(true);
+      ensureZoneCatalog();
       setDeliveryState({
         status: "ready",
         data: err?.response?.data || {
           available: false,
+          canSelectLocationFallback: true,
           message:
-            "Delivery estimate is temporarily unavailable. Typical delivery from Velankanni (PIN 611111) is 5–10 days within 1,000 km and 10–12 days for 1,000 km and above.",
+            "Delivery estimate for this PIN could not be resolved right now. Please select your State & District below or proceed with your order.",
         },
         error: "",
       });
     }
+  };
+
+  const checkDeliveryByPincode = async (e) => {
+    e.preventDefault();
+    const cleanPin = String(pincodeInput || "").trim();
+    if (!isValidIndianPincode(cleanPin)) {
+      setShowLocationFallback(true);
+      ensureZoneCatalog();
+      setDeliveryState({
+        status: "invalid",
+        data: null,
+        error: "Please enter a valid 6-digit Indian PIN code or select your State & District below.",
+      });
+      return;
+    }
+
+    await runDeliveryLookup({ pincode: cleanPin });
+  };
+
+  const checkDeliveryByLocation = async () => {
+    if (!selectedState) {
+      setDeliveryState({
+        status: "invalid",
+        data: null,
+        error: "Please select your state to check an estimated delivery zone.",
+      });
+      return;
+    }
+    const cleanPin = String(pincodeInput || "").trim();
+    await runDeliveryLookup({
+      pincode: isValidIndianPincode(cleanPin) ? cleanPin : "",
+      state: selectedState,
+      district: selectedDistrict,
+    });
   };
 
   // Touch swipe state for mobile slideshow
@@ -440,9 +497,12 @@ const ProductDetails = () => {
             </p>
             <div className="estimated-delivery-info">
               <strong>Estimated Delivery (from Velankanni, PIN 611111)</strong>
-              <ul>
-                <li>Within 1,000 km: 5–10 days.</li>
-                <li>1,000 km and above: 10–12 days.</li>
+              <ul className="delivery-zone-summary-list">
+                {DELIVERY_ZONE_GUIDES.map((zone) => (
+                  <li key={zone.zone}>
+                    {zone.zoneName}: {zone.label}.
+                  </li>
+                ))}
               </ul>
               <form className="pincode-check-form" onSubmit={checkDeliveryByPincode}>
                 <label htmlFor="product-delivery-pincode" className="sr-only">
@@ -468,27 +528,55 @@ const ProductDetails = () => {
                   {deliveryState.status === "loading" ? "Checking..." : "Check"}
                 </button>
               </form>
+              <button
+                type="button"
+                className="delivery-fallback-toggle-link"
+                onClick={() => {
+                  const next = !showLocationFallback;
+                  setShowLocationFallback(next);
+                  if (next) ensureZoneCatalog();
+                }}
+              >
+                {showLocationFallback ? "Hide State / District selector" : "Unsure of PIN? Select State / District"}
+              </button>
+              {showLocationFallback && (
+                <DeliveryLocationFallback
+                  idPrefix="product-delivery-fallback"
+                  states={zoneCatalog?.states}
+                  districtsByState={zoneCatalog?.districtsByState}
+                  selectedState={selectedState}
+                  selectedDistrict={selectedDistrict}
+                  onStateChange={setSelectedState}
+                  onDistrictChange={setSelectedDistrict}
+                  onSubmit={checkDeliveryByLocation}
+                  loading={deliveryState.status === "loading"}
+                />
+              )}
               {deliveryState.status === "invalid" && (
                 <p className="pincode-result-msg error" role="alert">{deliveryState.error}</p>
               )}
-              {deliveryState.status === "ready" && deliveryState.data && (
-                deliveryState.data.available ? (
-                  <p className="pincode-result-msg success">
-                    Estimated delivery to <strong>{deliveryState.data.pincode}</strong>:{" "}
-                    <strong>{deliveryState.data.label}</strong>
-                    {typeof deliveryState.data.distanceKm === "number"
-                      ? ` (${deliveryState.data.distanceKm} km from Velankanni)`
-                      : ""}
-                  </p>
-                ) : (
+              {deliveryState.status === "ready" && deliveryState.data && (() => {
+                if (deliveryState.data.available) {
+                  const summary = formatDeliveryEstimateSummary(deliveryState.data);
+                  const targetLabel = deliveryState.data.pincode || summary.locationText || "your location";
+                  return (
+                    <p className="pincode-result-msg success">
+                      Estimated delivery to <strong>{targetLabel}</strong>
+                      {deliveryState.data.pincode && summary.locationText ? ` (${summary.locationText})` : ""}:{" "}
+                      <strong>{summary.label}</strong>
+                      {summary.zoneName ? ` · ${summary.zoneName}` : ""}
+                    </p>
+                  );
+                }
+                return (
                   <p className="pincode-result-msg unavailable">
                     {deliveryState.data.message ||
-                      "Delivery estimate is temporarily unavailable right now."}
+                      "Delivery estimate is currently unavailable. Please select your State & District above or proceed with your order."}
                   </p>
-                )
-              )}
+                );
+              })()}
               <p className="estimated-delivery-disclaimer">
-                Final delivery estimate is verified at checkout using your delivery PIN code.
+                {ESTIMATED_DELIVERY_DISCLAIMER} Final estimate is confirmed at checkout.
               </p>
             </div>
           </div>

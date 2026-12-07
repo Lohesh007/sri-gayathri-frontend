@@ -4,6 +4,7 @@ import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import { useNavigate } from "react-router-dom";
 import { getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
+import { formatDeliveryEstimateSummary } from "../utils/deliveryZones";
 import "../styles/admin-orders.css";
 
 export default function AdminOrders() {
@@ -341,7 +342,9 @@ export default function AdminOrders() {
                     <div className="small">{o.address}</div>
                     {o.pincode && <div className="small">PIN: {o.pincode}</div>}
                     {o.deliveryEstimate?.label && (
-                      <div className="small">Est. Delivery: {o.deliveryEstimate.label}</div>
+                      <div className="small">
+                        Est. Delivery: {formatDeliveryEstimateSummary(o.deliveryEstimate).detailText}
+                      </div>
                     )}
                     {o.deliveryInstructions && (
                       <div className="admin-order-instruction-box">
