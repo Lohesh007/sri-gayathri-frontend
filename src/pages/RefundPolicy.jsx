@@ -44,9 +44,10 @@ const RefundPolicy = () => {
         <div className="about-card policy-card">
           <h2 className="policy-heading">3. Refunds</h2>
           <p>
-            Once a return or cancellation refund is approved, we will notify you and process the
-            credit back to your original payment method (Card, UPI, or Net Banking) according to
-            standard banking timelines.
+            Once an eligible refund is initiated with Razorpay, we will notify you by email. The
+            amount is expected to be credited to your original payment method (Card, UPI, or Net
+            Banking) within <strong>5–7 working days</strong>, depending on your bank or payment
+            provider.
           </p>
         </div>
 

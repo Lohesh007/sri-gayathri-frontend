@@ -162,6 +162,10 @@ export default function AdminOrders() {
                     <b>{o.customerName}</b>
                     <div className="small">{o.mobile}</div>
                     <div className="small">{o.address}</div>
+                    {o.pincode && <div className="small">PIN: {o.pincode}</div>}
+                    {o.deliveryEstimate?.label && (
+                      <div className="small">Est. Delivery: {o.deliveryEstimate.label}</div>
+                    )}
                     {o.deliveryInstructions && (
                       <div className="admin-order-instruction-box">
                         <i>"{o.deliveryInstructions}"</i>
@@ -169,7 +173,16 @@ export default function AdminOrders() {
                     )}
                   </td>
 
-                  <td>₹{o.totalAmount}</td>
+                  <td>
+                    <b>₹{o.totalAmount}</b>
+                    {typeof o.subtotal === "number" && (
+                      <div className="small">
+                        Subtotal: ₹{o.subtotal}
+                        <br />
+                        Shipping: {Number(o.shippingCharge || 0) === 0 ? "Free" : `₹${o.shippingCharge}`}
+                      </div>
+                    )}
+                  </td>
 
                   <td className="items-cell">
                     {o.items.slice(0, 3).map((it) => (

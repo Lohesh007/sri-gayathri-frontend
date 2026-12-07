@@ -378,6 +378,26 @@ const ProductDetails = () => {
             </div>
           )}
 
+          {/* Shipping & Estimated Delivery Guidance */}
+          <div className="purchase-shipping-delivery-card" aria-label="Shipping and estimated delivery">
+            <p className="shipping-rule-note">
+              <TruckIcon size={16} aria-hidden="true" />
+              <span>
+                ₹50 shipping charge applies to orders below ₹1,000. Free shipping on orders of ₹1,000 and above.
+              </span>
+            </p>
+            <div className="estimated-delivery-info">
+              <strong>Estimated Delivery</strong>
+              <ul>
+                <li>Within 1,000 km: 5–10 days.</li>
+                <li>1,000 km and above: 10–12 days.</li>
+              </ul>
+              <p className="estimated-delivery-disclaimer">
+                Final delivery estimate depends on the customer&apos;s delivery address.
+              </p>
+            </div>
+          </div>
+
           {/* Trust Features */}
           <div className="trust-features-bar">
             <div className="trust-item">

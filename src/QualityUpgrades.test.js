@@ -12,6 +12,8 @@ import Cart from "./pages/Cart";
 import Profile from "./pages/Profile";
 import Home from "./pages/Home";
 import Contact from "./pages/Contact";
+import Orders from "./pages/Orders";
+import AdminOrders from "./pages/AdminOrders";
 
 jest.mock("react-router-dom", () => {
   if (!global.TextEncoder) {
@@ -175,7 +177,13 @@ test("Cart displays total item quantity and safely validates null profile fields
     screen.getByText((_content, node) => node?.tagName === "P" && node.textContent === "Items: 3")
   ).toBeInTheDocument();
   expect(
-    screen.getByText((_content, node) => node?.tagName === "P" && node.textContent === "Total: ₹700")
+    screen.getByText((_content, node) => node?.tagName === "P" && node.textContent === "Subtotal: ₹700")
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText((_content, node) => node?.tagName === "P" && node.textContent === "Shipping: ₹50")
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText((_content, node) => node?.tagName === "P" && node.textContent === "Total: ₹750")
   ).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: /Proceed to Checkout/i }));
@@ -246,7 +254,7 @@ test("Products displays recoverable error state without infinite retries when ca
   expect(await screen.findByText("Olive Rosary")).toBeInTheDocument();
 });
 
-test("Home shows 4 distinct items per showcase section and avoids generic category stock photos on fallback", async () => {
+test("Home shows 4 distinct items per showcase section and retains suitable category images while fixing only unsuitable ones", async () => {
   API.get.mockResolvedValue({ data: [] });
 
   renderWithAppProviders(<Home />);
@@ -265,18 +273,19 @@ test("Home shows 4 distinct items per showcase section and avoids generic catego
   expect(popularTitles).toHaveLength(4);
   expect(new Set([...newTitles, ...popularTitles]).size).toBe(8);
 
-  const categorySrcs = within(categorySection)
-    .getAllByRole("img")
-    .map((img) => img.getAttribute("src") || "");
-  expect(categorySrcs).toHaveLength(6);
-  categorySrcs.forEach((src) => {
-    expect(src).not.toContain("/category-images/rosary.jpg");
-    expect(src).not.toContain("/category-images/statues.webp");
-    expect(src).not.toContain("/category-images/cross.jpg");
-  });
+  expect(within(categorySection).getByAltText("Rosaries")).toHaveAttribute("src", "/category-images/rosary.jpg");
+  expect(within(categorySection).getByAltText("Statues")).toHaveAttribute("src", "/category-images/statues.webp");
+  expect(within(categorySection).getByAltText("Photos")).toHaveAttribute("src", "/category-images/photo.webp");
+  expect(within(categorySection).getByAltText("Keychain")).toHaveAttribute("src", "/category-images/keychain.webp");
+
+  const crossSrc = within(categorySection).getByAltText("Cross").getAttribute("src") || "";
+  const othersSrc = within(categorySection).getByAltText("Others").getAttribute("src") || "";
+  expect(crossSrc).not.toContain("/category-images/cross.jpg");
+  expect(crossSrc).toContain("res.cloudinary.com");
+  expect(othersSrc).toContain("res.cloudinary.com");
 });
 
-test("Home picks 4 non-overlapping live products per section, skips test products, and matches category imagery", async () => {
+test("Home picks 4 non-overlapping live products per section and skips test products", async () => {
   API.get.mockResolvedValue({
     data: [
       {
@@ -336,13 +345,6 @@ test("Home picks 4 non-overlapping live products per section, skips test product
         image: "https://example.com/cross-1.jpg",
       },
       {
-        _id: "photo-carstand",
-        name: "Double Side Car Stand",
-        category: "Photos",
-        price: 290,
-        image: "https://example.com/wrong-car-stand.jpg",
-      },
-      {
         _id: "photo-real",
         name: "St. Antony Metallic Print Photo",
         category: "Photos",
@@ -365,7 +367,6 @@ test("Home picks 4 non-overlapping live products per section, skips test product
 
   const newArrivalsSection = screen.getByRole("region", { name: /New Arrivals/i });
   const popularSection = screen.getByRole("region", { name: /Popular Devotional Items/i });
-  const categorySection = screen.getByRole("region", { name: /Shop By Category/i });
 
   const newCards = within(newArrivalsSection).getAllByRole("article");
   const popularCards = within(popularSection).getAllByRole("article");
@@ -375,11 +376,6 @@ test("Home picks 4 non-overlapping live products per section, skips test product
   const newNames = newCards.map((c) => within(c).getByRole("heading", { level: 3 }).textContent);
   const popularNames = popularCards.map((c) => within(c).getByRole("heading", { level: 3 }).textContent);
   expect(new Set([...newNames, ...popularNames]).size).toBe(8);
-
-  const photosImg = within(categorySection).getByAltText("Photos");
-  const othersImg = within(categorySection).getByAltText("Others");
-  expect(photosImg).toHaveAttribute("src", "https://example.com/real-photo.jpg");
-  expect(othersImg).toHaveAttribute("src", "https://example.com/candle-stand.jpg");
 });
 
 test("Home renders fewer than 4 catalog products without duplicating items", async () => {
@@ -411,4 +407,154 @@ test("Home renders fewer than 4 catalog products without duplicating items", asy
   expect(
     new Set(newCards.map((c) => within(c).getByRole("heading", { level: 3 }).textContent)).size
   ).toBe(2);
+});
+
+test("ProductDetails shows cart-level shipping fee rule and estimated delivery ranges", async () => {
+  API.get.mockImplementation((url) => {
+    if (url === "/products/p-ship") {
+      return Promise.resolve({
+        data: {
+          _id: "p-ship",
+          name: "Velankanni Brass Lamp",
+          category: "Others",
+          subcategory: "candle stands",
+          price: 550,
+          mrp: 650,
+          stock: 6,
+          image: "https://example.com/lamp.jpg",
+          description: "Traditional brass lamp",
+          reviews: [],
+        },
+      });
+    }
+    return Promise.resolve({ data: [] });
+  });
+
+  render(
+    <MemoryRouter initialEntries={["/product/p-ship"]}>
+      <AuthContext.Provider value={{ user: null, token: null, setCartCount: jest.fn() }}>
+        <ModalProvider>
+          <CatalogProvider>
+            <Routes>
+              <Route path="/product/:id" element={<ProductDetails />} />
+            </Routes>
+          </CatalogProvider>
+        </ModalProvider>
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+
+  expect(await screen.findByRole("heading", { name: "Velankanni Brass Lamp" })).toBeInTheDocument();
+  expect(
+    screen.getByText(/₹50 shipping charge applies to orders below ₹1,000\. Free shipping on orders of ₹1,000 and above\./i)
+  ).toBeInTheDocument();
+  expect(screen.getByText(/Within 1,000 km: 5–10 days\./i)).toBeInTheDocument();
+  expect(screen.getByText(/1,000 km and above: 10–12 days\./i)).toBeInTheDocument();
+  expect(screen.getByText(/Final delivery estimate depends on the customer's delivery address\./i)).toBeInTheDocument();
+});
+
+test("Cart recalculates shipping from ₹50 to Free at ₹1,000 and shows delivery estimate before payment", async () => {
+  sessionStorage.setItem("token", "tok");
+  API.get.mockImplementation((url) => {
+    if (url === "/cart") {
+      return Promise.resolve({
+        data: {
+          items: [
+            {
+              _id: "c999",
+              productId: { _id: "p1", stock: 5, price: 500 },
+              name: "Cross Frame",
+              price: 500,
+              quantity: 1,
+              image: "https://example.com/cross.jpg",
+            },
+          ],
+        },
+      });
+    }
+    if (url === "/users/profile") {
+      return Promise.resolve({
+        data: { username: "Devotee", mobile: "9876543210", address: "12 Church Street, Chennai, TN 600001" },
+      });
+    }
+    return Promise.resolve({ data: [] });
+  });
+  API.put.mockResolvedValue({ data: { message: "Quantity updated" } });
+  API.post.mockImplementation((url) => {
+    if (url === "/orders/delivery-estimate") {
+      return Promise.resolve({
+        data: {
+          available: true,
+          status: "calculated",
+          distanceKm: 350,
+          label: "5–10 days",
+        },
+      });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  renderWithAppProviders(<Cart />, { authOverrides: { token: "tok" } });
+  expect(await screen.findByText("Cross Frame")).toBeInTheDocument();
+
+  // At ₹500 subtotal: ₹50 shipping -> ₹550 total
+  expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Subtotal: ₹500")).toBeInTheDocument();
+  expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Shipping: ₹50")).toBeInTheDocument();
+  expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Total: ₹550")).toBeInTheDocument();
+
+  // Increase quantity to 2 (₹1,000 subtotal): Shipping becomes Free (₹0) -> Total ₹1,000
+  fireEvent.click(screen.getByRole("button", { name: /Increase quantity of Cross Frame/i }));
+  expect(await screen.findByText((_c, n) => n?.tagName === "P" && n.textContent === "Subtotal: ₹1000")).toBeInTheDocument();
+  expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Shipping: Free (₹0)")).toBeInTheDocument();
+  expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Total: ₹1000")).toBeInTheDocument();
+
+  // Open checkout confirmation modal -> delivery estimate & price breakdown visible before paying
+  fireEvent.click(screen.getByRole("button", { name: /Proceed to Checkout/i }));
+  expect(await screen.findByText(/5–10 days/i)).toBeInTheDocument();
+  expect(screen.getByText(/PIN Code:/i)).toBeInTheDocument();
+  expect(screen.getByText(/Total Payable:/i)).toHaveTextContent("₹1000");
+});
+
+test("Orders and AdminOrders display subtotal, shipping charge, total, and persisted delivery estimate", async () => {
+  sessionStorage.setItem("token", "tok");
+  const sampleOrder = {
+    _id: "6b10e7885ebf097d012c91aa",
+    status: "Pending",
+    subtotal: 999,
+    shippingCharge: 50,
+    totalAmount: 1049,
+    customerName: "Anand",
+    mobile: "9876543210",
+    address: "MG Road, Bengaluru 560001",
+    pincode: "560001",
+    deliveryEstimate: { status: "calculated", label: "5–10 days", distanceKm: 410 },
+    items: [
+      { _id: "oi1", productId: "p1", name: "Bronze Bell", price: 999, quantity: 1, image: "https://example.com/b.jpg" },
+    ],
+    createdAt: "2026-12-07T08:00:00.000Z",
+  };
+
+  API.get.mockImplementation((url) => {
+    if (url === "/orders" || url === "/orders/all") {
+      return Promise.resolve({ data: [sampleOrder] });
+    }
+    return Promise.resolve({ data: [] });
+  });
+
+  const { unmount } = renderWithAppProviders(<Orders />, { authOverrides: { token: "tok" } });
+  expect(await screen.findByText(/Subtotal:/i)).toBeInTheDocument();
+  expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Subtotal: ₹999")).toBeInTheDocument();
+  expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Shipping: ₹50")).toBeInTheDocument();
+  expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Total Amount: ₹1049")).toBeInTheDocument();
+  expect(screen.getByText(/5–10 days \(410 km from Velankanni\)/i)).toBeInTheDocument();
+  unmount();
+
+  renderWithAppProviders(<AdminOrders />, {
+    authOverrides: { token: "tok", user: { isAdmin: true } },
+  });
+  expect(await screen.findByText("₹1049")).toBeInTheDocument();
+  expect(screen.getByText(/Subtotal: ₹999/i)).toBeInTheDocument();
+  expect(screen.getByText(/Shipping: ₹50/i)).toBeInTheDocument();
+  expect(screen.getByText(/PIN: 560001/i)).toBeInTheDocument();
+  expect(screen.getByText(/Est\. Delivery: 5–10 days/i)).toBeInTheDocument();
 });

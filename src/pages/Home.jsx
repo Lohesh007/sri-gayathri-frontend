@@ -10,15 +10,6 @@ import logo from "../assets/logo.png";
 
 const TEST_PRODUCT_PATTERN = /^test(\s+product)?$/i;
 
-const CATEGORY_MATCHERS = {
-  Rosaries: /rosary|bracelet|chaplet/i,
-  Statues: /statue|velankanni|joseph|jesus|mary|antony|family/i,
-  Photos: /photo|print|frame|picture/i,
-  Cross: /cross|crucifix/i,
-  Keychain: /keychain|key/i,
-  Others: /candle|stand|book|kit|holder|box|incense|lamp/i,
-};
-
 const isValidCatalogProduct = (product) =>
   Boolean(
     product &&
@@ -47,14 +38,6 @@ const pickDistinctUpToFour = (primaryPool, secondaryPool, excludeIds = new Set()
   }
 
   return picked;
-};
-
-const pickCategoryImage = (categoryName, catalogProducts, fallbackImg) => {
-  const matches = catalogProducts.filter((p) => p.category === categoryName);
-  if (matches.length === 0) return fallbackImg;
-  const matcher = CATEGORY_MATCHERS[categoryName];
-  const preferred = matcher ? matches.find((p) => matcher.test(p.name)) : null;
-  return getSafeImageSrc((preferred || matches[0]).image);
 };
 
 const Home = () => {
@@ -187,71 +170,45 @@ const Home = () => {
     return valid;
   }, [products]);
 
-  const categoriesList = useMemo(
-    () => [
-      {
-        name: "Rosaries",
-        icon: "✦",
-        desc: "Thread, wood, 10 bead & chain rosaries",
-        img: pickCategoryImage(
-          "Rosaries",
-          validCatalogProducts,
-          "https://res.cloudinary.com/dontth6xt/image/upload/v1790842066/qiuaepy4kg8cqympd7n7.jpg"
-        ),
-      },
-      {
-        name: "Statues",
-        icon: "✝",
-        desc: "Ceramic, fibre, PoP & radium statues",
-        img: pickCategoryImage(
-          "Statues",
-          validCatalogProducts,
-          "https://res.cloudinary.com/dontth6xt/image/upload/v1791439939/mpbsnlol1uf78q6r7kun.jpg"
-        ),
-      },
-      {
-        name: "Photos",
-        icon: "◈",
-        desc: "Framed wall photos & holy pictures",
-        img: pickCategoryImage(
-          "Photos",
-          validCatalogProducts,
-          "https://res.cloudinary.com/dontth6xt/image/upload/v1791440372/l8f6yfnnyy6xfppfvfgt.jpg"
-        ),
-      },
-      {
-        name: "Cross",
-        icon: "✚",
-        desc: "Altar standing and wall crucifixes",
-        img: pickCategoryImage(
-          "Cross",
-          validCatalogProducts,
-          "https://res.cloudinary.com/dontth6xt/image/upload/v1790836986/tjuqos0vbp05ilfcgi7d.jpg"
-        ),
-      },
-      {
-        name: "Keychain",
-        icon: "◉",
-        desc: "Devotional keychains & holy pendants",
-        img: pickCategoryImage(
-          "Keychain",
-          validCatalogProducts,
-          "https://res.cloudinary.com/dontth6xt/image/upload/v1791788942/xkzlc5yjkwdsps7jumsx.jpg"
-        ),
-      },
-      {
-        name: "Others",
-        icon: "◆",
-        desc: "Car stands, candle stands, prayer books & gifts",
-        img: pickCategoryImage(
-          "Others",
-          validCatalogProducts,
-          "https://res.cloudinary.com/dontth6xt/image/upload/v1796269959/sri-gayathri-products/tosz0mc1mmbxnxhf9unz.jpg"
-        ),
-      },
-    ],
-    [validCatalogProducts]
-  );
+  // Retain already-suitable category images; replace only unsuitable images (Cross sunset & Others statue/ornaments)
+  const categoriesList = [
+    {
+      name: "Rosaries",
+      icon: "✦",
+      desc: "Thread, wood, 10 bead & chain rosaries",
+      img: "/category-images/rosary.jpg",
+    },
+    {
+      name: "Statues",
+      icon: "✝",
+      desc: "Ceramic, fibre, PoP & radium statues",
+      img: "/category-images/statues.webp",
+    },
+    {
+      name: "Photos",
+      icon: "◈",
+      desc: "Framed wall photos & holy pictures",
+      img: "/category-images/photo.webp",
+    },
+    {
+      name: "Cross",
+      icon: "✚",
+      desc: "Altar standing and wall crucifixes",
+      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1790836986/tjuqos0vbp05ilfcgi7d.jpg",
+    },
+    {
+      name: "Keychain",
+      icon: "◉",
+      desc: "Devotional keychains & holy pendants",
+      img: "/category-images/keychain.webp",
+    },
+    {
+      name: "Others",
+      icon: "◆",
+      desc: "Car stands, candle stands, prayer books & gifts",
+      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1796269959/sri-gayathri-products/tosz0mc1mmbxnxhf9unz.jpg",
+    },
+  ];
 
   // Auto-advance cover slide unless reduced motion is enabled
   useEffect(() => {

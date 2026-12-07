@@ -13,18 +13,25 @@ const ShippingPolicy = () => {
 
       <div className="policy-content-container">
         <div className="about-card policy-card">
-          <h2 className="policy-heading">1. Destinations &amp; Order Summary</h2>
+          <h2 className="policy-heading">1. Destinations, Shipping Charges &amp; Order Summary</h2>
           <p>
-            We ship to addresses across India. Your full order amount is shown clearly in your cart
-            summary before payment confirmation.
+            We dispatch across India from our store in Velankanni, Nagapattinam, Tamil Nadu.
+            A flat <strong>₹50 shipping charge</strong> applies to orders with an eligible cart
+            subtotal below <strong>₹1,000</strong>. Orders of <strong>₹1,000 and above</strong> qualify
+            for <strong>free shipping (₹0)</strong>. Your full breakdown (Subtotal, Shipping, Total) is
+            shown clearly before payment confirmation.
           </p>
         </div>
 
         <div className="about-card policy-card">
-          <h2 className="policy-heading">2. Order Processing</h2>
+          <h2 className="policy-heading">2. Order Processing &amp; Estimated Delivery</h2>
           <p>
             Orders are verified and prepared at our store in Velankanni. Orders are not packed or
             dispatched on Sundays or public holidays.
+          </p>
+          <p>
+            <strong>Estimated Delivery:</strong> Within 1,000 km: <strong>5–10 days</strong>;
+            1,000 km and above: <strong>10–12 days</strong>, based on your delivery address.
           </p>
         </div>
 

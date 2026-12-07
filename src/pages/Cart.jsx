@@ -1,10 +1,17 @@
 // src/pages/Cart.jsx
-import React, { useEffect, useState, useContext, useRef } from "react";
+import React, { useEffect, useState, useContext, useMemo, useRef } from "react";
 import API from "../api";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
-import { getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
+import {
+  FREE_SHIPPING_THRESHOLD,
+  calculateCartTotals,
+  extractIndianPincode,
+  getSafeImageSrc,
+  handleImageFallback,
+  isValidIndianPincode,
+} from "../utils/productHelpers";
 import {
   MapPinIcon,
   CartIcon,
@@ -37,14 +44,26 @@ export const isPreviewHostname = (
 
 const Cart = () => {
   const [cart, setCart] = useState([]);
-  const [total, setTotal] = useState(0);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [pincodeInput, setPincodeInput] = useState("");
+  const [deliveryEstimate, setDeliveryEstimate] = useState({ status: "idle", data: null });
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [isPaying, setIsPaying] = useState(false);
   const payLockRef = useRef(false);
+
+  const { subtotal, shippingCharge, totalAmount } = useMemo(
+    () => calculateCartTotals(cart),
+    [cart]
+  );
+
+  const resolvedPincode = useMemo(() => {
+    const typed = String(pincodeInput || "").trim();
+    if (typed) return typed;
+    return extractIndianPincode(user?.address || "");
+  }, [pincodeInput, user]);
 
   const releasePayLock = () => {
     payLockRef.current = false;
@@ -74,12 +93,9 @@ const Cart = () => {
         const items = cartRes.data?.items || [];
         setCart(items);
         setUser(userRes.data);
-
-        const totalAmount = items.reduce(
-          (sum, item) => sum + item.price * item.quantity,
-          0
+        setPincodeInput(
+          userRes.data?.pincode || extractIndianPincode(userRes.data?.address || "")
         );
-        setTotal(totalAmount);
 
         const totalQty = items.reduce((sum, item) => sum + item.quantity, 0);
         setCartCount(totalQty);
@@ -103,6 +119,45 @@ const Cart = () => {
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [confirmOpen, isPaying]);
+
+  useEffect(() => {
+    if (!confirmOpen || editing || !user) return;
+    if (!isValidIndianPincode(resolvedPincode)) {
+      setDeliveryEstimate({ status: "missing_pincode", data: null });
+      return;
+    }
+
+    let cancelled = false;
+    const fetchEstimate = async () => {
+      setDeliveryEstimate({ status: "loading", data: null });
+      try {
+        const res = await API.post(
+          "/orders/delivery-estimate",
+          { pincode: resolvedPincode, address: user.address || "" },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!cancelled) {
+          setDeliveryEstimate({ status: "ready", data: res?.data || null });
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setDeliveryEstimate({
+            status: "ready",
+            data: err?.response?.data || {
+              available: false,
+              message:
+                "Live delivery estimate is currently unavailable (5–10 days within 1,000 km; 10–12 days at 1,000 km+ from Velankanni). You may still proceed with your order.",
+            },
+          });
+        }
+      }
+    };
+
+    fetchEstimate();
+    return () => {
+      cancelled = true;
+    };
+  }, [confirmOpen, editing, resolvedPincode, user, token]);
 
   // Quantity update
   const updateQty = async (id, qty) => {
@@ -133,13 +188,6 @@ const Cart = () => {
       );
       setCart(updatedItems);
       setCartCount(updatedItems.reduce((sum, item) => sum + item.quantity, 0));
-
-      setTotal(
-        updatedItems.reduce(
-          (sum, item) => sum + item.price * item.quantity,
-          0
-        )
-      );
     } catch (err) {
       console.error("Failed to update cart quantity:", err);
       showAlert({
@@ -166,7 +214,6 @@ const Cart = () => {
           const updated = cart.filter((i) => i._id !== id);
           setCart(updated);
           setCartCount(updated.reduce((sum, item) => sum + item.quantity, 0));
-          setTotal(updated.reduce((sum, item) => sum + item.price * item.quantity, 0));
         } catch (err) {
           console.error("Remove item error:", err);
           showAlert({
@@ -184,6 +231,7 @@ const Cart = () => {
     const cleanName = (user?.username || "").trim();
     const cleanMobile = String(user?.mobile || "").trim();
     const cleanAddress = (user?.address || "").trim();
+    const cleanPincode = String(pincodeInput || "").trim();
 
     if (!cleanName) {
       showAlert({ title: "Validation Error", message: "Name cannot be empty", type: "error" });
@@ -197,6 +245,15 @@ const Cart = () => {
       showAlert({ title: "Validation Error", message: "Delivery address cannot be empty", type: "error" });
       return;
     }
+    if (cleanPincode && !isValidIndianPincode(cleanPincode)) {
+      showAlert({ title: "Validation Error", message: "Please enter a valid 6-digit Indian PIN code", type: "error" });
+      return;
+    }
+
+    const addressWithPin =
+      cleanPincode && !extractIndianPincode(cleanAddress)
+        ? `${cleanAddress}, PIN: ${cleanPincode}`
+        : cleanAddress;
 
     try {
       await API.put(
@@ -204,7 +261,7 @@ const Cart = () => {
         {
           username: cleanName,
           mobile: cleanMobile,
-          address: cleanAddress,
+          address: addressWithPin,
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -213,8 +270,11 @@ const Cart = () => {
         ...prev,
         username: cleanName,
         mobile: cleanMobile,
-        address: cleanAddress,
+        address: addressWithPin,
       }));
+      if (cleanPincode) {
+        setPincodeInput(cleanPincode);
+      }
       setEditing(false);
       showAlert({
         title: "Success",
@@ -235,9 +295,18 @@ const Cart = () => {
   const payNow = async () => {
     if (payLockRef.current || isPaying) return;
 
+    if (pincodeInput.trim() && !isValidIndianPincode(pincodeInput.trim())) {
+      showAlert({
+        title: "Validation Error",
+        message: "Please enter a valid 6-digit Indian PIN code in Edit Details before paying.",
+        type: "error",
+      });
+      return;
+    }
+
     showConfirm({
       title: "Confirm Order & Pay",
-      message: `Are you sure you want to place this order and proceed to payment of ₹${total}?`,
+      message: `Are you sure you want to place this order and proceed to payment of ₹${totalAmount}?`,
       type: "info",
       confirmText: "Yes, Pay Now",
       onConfirm: async () => {
@@ -279,7 +348,13 @@ const Cart = () => {
 
           const res = await API.post(
             "/payment/create-order",
-            { deliveryInstructions },
+            {
+              deliveryInstructions,
+              pincode: isValidIndianPincode(resolvedPincode) ? resolvedPincode : undefined,
+              expectedSubtotal: subtotal,
+              expectedShippingCharge: shippingCharge,
+              expectedTotalAmount: totalAmount,
+            },
             { headers: { Authorization: `Bearer ${token}` } }
           );
 
@@ -287,7 +362,7 @@ const Cart = () => {
 
           const options = {
             key: razorpayKey,
-            amount: amount * 100, // in paise
+            amount: Math.round(Number(amount) * 100), // backend-verified subtotal + shipping in paise
             currency: "INR",
             name: "Sri Gayathri Religious",
             description: "Checkout Payment",
@@ -310,7 +385,6 @@ const Cart = () => {
                 );
 
                 setCart([]);
-                setTotal(0);
                 setCartCount(0); // clear cart count on successful placement
                 setConfirmOpen(false);
                 showAlert({
@@ -427,7 +501,17 @@ const Cart = () => {
         <div className="summary-box">
           <h2>Order Summary</h2>
           <p><strong>Items:</strong> {totalItemsQty}</p>
-          <p><strong>Total:</strong> ₹{total}</p>
+          <p><strong>Subtotal:</strong> ₹{subtotal}</p>
+          <p>
+            <strong>Shipping:</strong>{" "}
+            {shippingCharge === 0 ? "Free (₹0)" : `₹${shippingCharge}`}
+          </p>
+          {shippingCharge > 0 && (
+            <p className="cart-shipping-hint">
+              Add ₹{FREE_SHIPPING_THRESHOLD - subtotal} more for free shipping on orders ₹1,000 and above.
+            </p>
+          )}
+          <p><strong>Total:</strong> ₹{totalAmount}</p>
 
           <button type="button" className="gold-btn" onClick={() => setConfirmOpen(true)}>
             Proceed to Checkout
@@ -459,10 +543,36 @@ const Cart = () => {
                     <p><strong>Name:</strong> {user.username || "—"}</p>
                     <p><strong>Mobile:</strong> {user.mobile || "Not set"}</p>
                     <p><strong>Address:</strong> {user.address || "Not set"}</p>
+                    <p><strong>PIN Code:</strong> {isValidIndianPincode(resolvedPincode) ? resolvedPincode : "Not set"}</p>
                     {deliveryInstructions && (
                       <p className="confirm-instr-note"><strong>Note:</strong> "{deliveryInstructions}"</p>
                     )}
                   </div>
+                </div>
+
+                <div className="checkout-estimate-box" aria-label="Estimated delivery timeframe">
+                  {deliveryEstimate.status === "loading" ? (
+                    <p style={{ margin: 0 }}>
+                      <strong>Estimated Delivery:</strong> Checking distance from Velankanni...
+                    </p>
+                  ) : deliveryEstimate.data?.available ? (
+                    <p style={{ margin: 0 }}>
+                      <strong>Estimated Delivery:</strong> {deliveryEstimate.data.label}
+                      {typeof deliveryEstimate.data.distanceKm === "number"
+                        ? ` (${deliveryEstimate.data.distanceKm} km from Velankanni)`
+                        : ""}
+                    </p>
+                  ) : deliveryEstimate.status === "missing_pincode" ? (
+                    <p style={{ margin: 0 }}>
+                      <strong>Estimated Delivery:</strong> Enter a valid 6-digit PIN code in Edit Details to check delivery timeframe (5–10 days within 1,000 km; 10–12 days at 1,000 km+).
+                    </p>
+                  ) : (
+                    <p style={{ margin: 0 }}>
+                      <strong>Estimated Delivery:</strong>{" "}
+                      {deliveryEstimate.data?.message ||
+                        "Delivery estimate unavailable (5–10 days within 1,000 km; 10–12 days at 1,000 km+ from Velankanni). You may proceed with your order."}
+                    </p>
+                  )}
                 </div>
 
                 <div className="checkout-summary-section">
@@ -489,8 +599,19 @@ const Cart = () => {
                   </div>
                 </div>
 
+                <div className="checkout-price-breakdown">
+                  <div className="checkout-breakdown-row">
+                    <span>Subtotal</span>
+                    <strong>₹{subtotal}</strong>
+                  </div>
+                  <div className="checkout-breakdown-row">
+                    <span>Shipping</span>
+                    <strong>{shippingCharge === 0 ? "Free (₹0)" : `₹${shippingCharge}`}</strong>
+                  </div>
+                </div>
+
                 <h3 className="confirm-total">
-                  Total Payable: <span>₹{total}</span>
+                  Total Payable: <span>₹{totalAmount}</span>
                 </h3>
 
                 <div className="confirm-actions">
@@ -575,6 +696,22 @@ const Cart = () => {
                   <span className="address-warning-note">
                     <WarningIcon size={14} /> Please double-check your pincode and street address to help ensure accurate delivery.
                   </span>
+                </div>
+
+                <div className="checkout-edit-field">
+                  <label htmlFor="cart-edit-pincode" className="checkout-edit-label">
+                    <MapPinIcon size={15} /> Delivery PIN Code
+                  </label>
+                  <input
+                    id="cart-edit-pincode"
+                    className="edit-input"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={pincodeInput}
+                    onChange={(e) => setPincodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="6-digit Indian PIN code (e.g. 600001)"
+                  />
                 </div>
 
                 <div className="checkout-edit-field">

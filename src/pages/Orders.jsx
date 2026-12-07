@@ -276,7 +276,18 @@ const Orders = () => {
             {/* Visual Tracking Timeline */}
             {renderTimeline(order.status)}
 
-            <p><strong>Total Amount:</strong> ₹{order.totalAmount}</p>
+            <div className="order-pricing-summary">
+              {typeof order.subtotal === "number" && (
+                <>
+                  <p><strong>Subtotal:</strong> ₹{order.subtotal}</p>
+                  <p>
+                    <strong>Shipping:</strong>{" "}
+                    {Number(order.shippingCharge || 0) === 0 ? "Free (₹0)" : `₹${order.shippingCharge}`}
+                  </p>
+                </>
+              )}
+              <p><strong>Total Amount:</strong> ₹{order.totalAmount}</p>
+            </div>
             <p>
               <strong>Ordered On:</strong>{" "}
               {new Date(order.createdAt).toLocaleDateString(undefined, {
@@ -293,6 +304,20 @@ const Orders = () => {
               <p><strong>Name:</strong> {order.customerName}</p>
               <p><strong>Mobile:</strong> {order.mobile}</p>
               <p><strong>Address:</strong> {order.address}</p>
+              {order.pincode && <p><strong>PIN Code:</strong> {order.pincode}</p>}
+              {order.deliveryEstimate?.label ? (
+                <p>
+                  <strong>Estimated Delivery:</strong> {order.deliveryEstimate.label}
+                  {typeof order.deliveryEstimate.distanceKm === "number"
+                    ? ` (${order.deliveryEstimate.distanceKm} km from Velankanni)`
+                    : ""}
+                </p>
+              ) : order.deliveryEstimate?.status === "unavailable" ? (
+                <p>
+                  <strong>Estimated Delivery:</strong>{" "}
+                  5–10 days within 1,000 km; 10–12 days at 1,000 km+ from Velankanni (route distance unavailable at checkout)
+                </p>
+              ) : null}
               {order.deliveryInstructions && (
                 <p className="order-instr-display">
                   <strong>Delivery Instructions:</strong> "{order.deliveryInstructions}"

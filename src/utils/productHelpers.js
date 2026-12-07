@@ -91,3 +91,41 @@ export const handleImageFallback = (e) => {
     e.currentTarget.src = FALLBACK_IMAGE;
   }
 };
+
+export const FREE_SHIPPING_THRESHOLD = 1000;
+export const STANDARD_SHIPPING_CHARGE = 50;
+
+export const calculateShippingCharge = (subtotal) => {
+  const num = Number(subtotal);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return num < FREE_SHIPPING_THRESHOLD ? STANDARD_SHIPPING_CHARGE : 0;
+};
+
+export const calculateCartTotals = (items = []) => {
+  const list = Array.isArray(items) ? items : [];
+  const rawSubtotal = list.reduce((sum, item) => {
+    const price = Number(item?.price);
+    const qty = Number(item?.quantity);
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(qty) || qty <= 0) {
+      return sum;
+    }
+    return sum + Math.round(price * 100) * qty;
+  }, 0);
+  const subtotal = Number((rawSubtotal / 100).toFixed(2));
+  const shippingCharge = calculateShippingCharge(subtotal);
+  const totalAmount = Number((subtotal + shippingCharge).toFixed(2));
+  return {
+    subtotal,
+    shippingCharge,
+    totalAmount,
+    freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
+  };
+};
+
+export const isValidIndianPincode = (raw) => /^[1-9]\d{5}$/.test(String(raw || "").trim());
+
+export const extractIndianPincode = (text) => {
+  if (typeof text !== "string") return "";
+  const matches = text.match(/\b([1-9]\d{5})\b/g);
+  return matches && matches.length > 0 ? matches[matches.length - 1] : "";
+};
