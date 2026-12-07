@@ -53,6 +53,7 @@ const Cart = () => {
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [isPaying, setIsPaying] = useState(false);
   const payLockRef = useRef(false);
+  const estimateCacheRef = useRef(new Map());
 
   const { subtotal, shippingCharge, totalAmount } = useMemo(
     () => calculateCartTotals(cart),
@@ -120,10 +121,19 @@ const Cart = () => {
     return () => window.removeEventListener("keydown", handleKey);
   }, [confirmOpen, isPaying]);
 
+  const userAddressText = user?.address || "";
+
   useEffect(() => {
-    if (!confirmOpen || editing || !user) return;
+    if (editing || !user || cart.length === 0) return;
     if (!isValidIndianPincode(resolvedPincode)) {
       setDeliveryEstimate({ status: "missing_pincode", data: null });
+      return;
+    }
+
+    const cacheKey = `${resolvedPincode}|${userAddressText.trim()}`;
+    const cached = estimateCacheRef.current.get(cacheKey);
+    if (cached) {
+      setDeliveryEstimate({ status: "ready", data: cached });
       return;
     }
 
@@ -133,11 +143,15 @@ const Cart = () => {
       try {
         const res = await API.post(
           "/orders/delivery-estimate",
-          { pincode: resolvedPincode, address: user.address || "" },
+          { pincode: resolvedPincode, address: userAddressText },
           { headers: { Authorization: `Bearer ${token}` } }
         );
         if (!cancelled) {
-          setDeliveryEstimate({ status: "ready", data: res?.data || null });
+          const estimateData = res?.data || null;
+          if (estimateData?.available) {
+            estimateCacheRef.current.set(cacheKey, estimateData);
+          }
+          setDeliveryEstimate({ status: "ready", data: estimateData });
         }
       } catch (err) {
         if (!cancelled) {
@@ -157,7 +171,7 @@ const Cart = () => {
     return () => {
       cancelled = true;
     };
-  }, [confirmOpen, editing, resolvedPincode, user, token]);
+  }, [confirmOpen, editing, resolvedPincode, userAddressText, user, cart.length, token]);
 
   // Quantity update
   const updateQty = async (id, qty) => {
@@ -373,7 +387,7 @@ const Cart = () => {
 
             handler: async (response) => {
               try {
-                await API.post(
+                const placeRes = await API.post(
                   "/orders/place",
                   {
                     razorpay_order_id: response.razorpay_order_id,
@@ -384,12 +398,24 @@ const Cart = () => {
                   { headers: { Authorization: `Bearer ${token}` } }
                 );
 
+                const placedOrder = placeRes?.data?.order;
+                const shippingText =
+                  Number(placedOrder?.shippingCharge ?? shippingCharge) === 0
+                    ? "Free (₹0)"
+                    : `₹${placedOrder?.shippingCharge ?? shippingCharge}`;
+                const estLabel =
+                  placedOrder?.deliveryEstimate?.label ||
+                  (deliveryEstimate.data?.available ? deliveryEstimate.data.label : "");
+                const confirmationMessage = placedOrder?._id
+                  ? `Order #${String(placedOrder._id).slice(-6)} placed successfully! Subtotal: ₹${placedOrder.subtotal ?? subtotal}, Shipping: ${shippingText}, Total Paid: ₹${placedOrder.totalAmount ?? totalAmount}${estLabel ? `. Estimated Delivery: ${estLabel}` : ""}.`
+                  : "Order placed successfully!";
+
                 setCart([]);
                 setCartCount(0); // clear cart count on successful placement
                 setConfirmOpen(false);
                 showAlert({
                   title: "Success",
-                  message: "Order placed successfully!",
+                  message: confirmationMessage,
                   type: "success",
                   onConfirm: () => navigate("/orders")
                 });
@@ -509,6 +535,15 @@ const Cart = () => {
           {shippingCharge > 0 && (
             <p className="cart-shipping-hint">
               Add ₹{FREE_SHIPPING_THRESHOLD - subtotal} more for free shipping on orders ₹1,000 and above.
+            </p>
+          )}
+          {deliveryEstimate.data?.available && (
+            <p className="cart-shipping-hint">
+              <strong>Estimated Delivery ({deliveryEstimate.data.pincode || resolvedPincode}):</strong>{" "}
+              {deliveryEstimate.data.label}
+              {typeof deliveryEstimate.data.distanceKm === "number"
+                ? ` (${deliveryEstimate.data.distanceKm} km from Velankanni)`
+                : ""}
             </p>
           )}
           <p><strong>Total:</strong> ₹{totalAmount}</p>

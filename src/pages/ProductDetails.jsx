@@ -1,15 +1,17 @@
 // src/pages/ProductDetails.jsx
-import React, { useEffect, useMemo, useState, useContext } from "react";
+import React, { useEffect, useMemo, useRef, useState, useContext } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import API from "../api";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import { useCatalog } from "../context/CatalogContext";
 import {
+  extractIndianPincode,
   formatCategoryLabel,
   formatProductDescription,
   getSafeImageSrc,
   handleImageFallback,
+  isValidIndianPincode,
 } from "../utils/productHelpers";
 import {
   TruckIcon,
@@ -19,6 +21,7 @@ import {
   StarIcon,
   AlertCircleIcon,
   ArrowLeftIcon,
+  MapPinIcon,
 } from "../components/Icons";
 import "../styles/productdetails.css";
 
@@ -36,6 +39,55 @@ const ProductDetails = () => {
   const [newRating, setNewRating] = useState(5);
   const [newComment, setNewComment] = useState("");
   const [qty, setQty] = useState(1);
+  const [pincodeInput, setPincodeInput] = useState("");
+  const [deliveryState, setDeliveryState] = useState({ status: "idle", data: null, error: "" });
+  const estimateCacheRef = useRef(new Map());
+
+  useEffect(() => {
+    const savedPin = user?.pincode || extractIndianPincode(user?.address || "");
+    if (savedPin && !pincodeInput) {
+      setPincodeInput(savedPin);
+    }
+  }, [user, pincodeInput]);
+
+  const checkDeliveryByPincode = async (e) => {
+    e.preventDefault();
+    const cleanPin = String(pincodeInput || "").trim();
+    if (!isValidIndianPincode(cleanPin)) {
+      setDeliveryState({
+        status: "invalid",
+        data: null,
+        error: "Please enter a valid 6-digit Indian PIN code.",
+      });
+      return;
+    }
+
+    const cached = estimateCacheRef.current.get(cleanPin);
+    if (cached) {
+      setDeliveryState({ status: "ready", data: cached, error: "" });
+      return;
+    }
+
+    try {
+      setDeliveryState({ status: "loading", data: null, error: "" });
+      const res = await API.post("/orders/delivery-estimate", { pincode: cleanPin });
+      const data = res?.data || null;
+      if (data?.available) {
+        estimateCacheRef.current.set(cleanPin, data);
+      }
+      setDeliveryState({ status: "ready", data, error: "" });
+    } catch (err) {
+      setDeliveryState({
+        status: "ready",
+        data: err?.response?.data || {
+          available: false,
+          message:
+            "Delivery estimate is temporarily unavailable. Typical delivery from Velankanni (PIN 611111) is 5–10 days within 1,000 km and 10–12 days for 1,000 km and above.",
+        },
+        error: "",
+      });
+    }
+  };
 
   // Touch swipe state for mobile slideshow
   const [touchStart, setTouchStart] = useState(0);
@@ -387,13 +439,56 @@ const ProductDetails = () => {
               </span>
             </p>
             <div className="estimated-delivery-info">
-              <strong>Estimated Delivery</strong>
+              <strong>Estimated Delivery (from Velankanni, PIN 611111)</strong>
               <ul>
                 <li>Within 1,000 km: 5–10 days.</li>
                 <li>1,000 km and above: 10–12 days.</li>
               </ul>
+              <form className="pincode-check-form" onSubmit={checkDeliveryByPincode}>
+                <label htmlFor="product-delivery-pincode" className="sr-only">
+                  Enter 6-digit delivery PIN code
+                </label>
+                <div className="pincode-input-wrap">
+                  <MapPinIcon size={14} aria-hidden="true" />
+                  <input
+                    id="product-delivery-pincode"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={pincodeInput}
+                    onChange={(e) => setPincodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="Enter 6-digit PIN (e.g. 600001)"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="pincode-check-btn"
+                  disabled={deliveryState.status === "loading"}
+                >
+                  {deliveryState.status === "loading" ? "Checking..." : "Check"}
+                </button>
+              </form>
+              {deliveryState.status === "invalid" && (
+                <p className="pincode-result-msg error" role="alert">{deliveryState.error}</p>
+              )}
+              {deliveryState.status === "ready" && deliveryState.data && (
+                deliveryState.data.available ? (
+                  <p className="pincode-result-msg success">
+                    Estimated delivery to <strong>{deliveryState.data.pincode}</strong>:{" "}
+                    <strong>{deliveryState.data.label}</strong>
+                    {typeof deliveryState.data.distanceKm === "number"
+                      ? ` (${deliveryState.data.distanceKm} km from Velankanni)`
+                      : ""}
+                  </p>
+                ) : (
+                  <p className="pincode-result-msg unavailable">
+                    {deliveryState.data.message ||
+                      "Delivery estimate is temporarily unavailable right now."}
+                  </p>
+                )
+              )}
               <p className="estimated-delivery-disclaimer">
-                Final delivery estimate depends on the customer&apos;s delivery address.
+                Final delivery estimate is verified at checkout using your delivery PIN code.
               </p>
             </div>
           </div>

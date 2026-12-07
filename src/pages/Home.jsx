@@ -170,8 +170,7 @@ const Home = () => {
     return valid;
   }, [products]);
 
-  // All 6 categories use 4:3 object-fit: cover frames with tailored focal positions
-  // preserving original /category-images/* assets intact (keychain-cover.webp avoids cutting off the pendant).
+  // All 6 categories preserve original /category-images/* assets intact; only Others uses an updated catalog photo.
   const categoriesList = [
     {
       name: "Rosaries",
@@ -205,7 +204,7 @@ const Home = () => {
       name: "Keychain",
       icon: "◉",
       desc: "Devotional keychains & holy pendants",
-      img: "/category-thumbs/keychain-cover.webp",
+      img: "/category-images/keychain.webp",
       objectPosition: "50% 50%",
     },
     {

@@ -277,7 +277,7 @@ test("Home shows 4 distinct items per showcase section and retains suitable cate
   expect(within(categorySection).getByAltText("Statues")).toHaveAttribute("src", "/category-images/statues.webp");
   expect(within(categorySection).getByAltText("Photos")).toHaveAttribute("src", "/category-images/photo.webp");
   expect(within(categorySection).getByAltText("Cross")).toHaveAttribute("src", "/category-images/cross.jpg");
-  expect(within(categorySection).getByAltText("Keychain")).toHaveAttribute("src", "/category-thumbs/keychain-cover.webp");
+  expect(within(categorySection).getByAltText("Keychain")).toHaveAttribute("src", "/category-images/keychain.webp");
 
   const othersSrc = within(categorySection).getByAltText("Others").getAttribute("src") || "";
   expect(othersSrc).toContain("res.cloudinary.com");
@@ -448,7 +448,88 @@ test("ProductDetails shows cart-level shipping fee rule and estimated delivery r
   ).toBeInTheDocument();
   expect(screen.getByText(/Within 1,000 km: 5–10 days\./i)).toBeInTheDocument();
   expect(screen.getByText(/1,000 km and above: 10–12 days\./i)).toBeInTheDocument();
-  expect(screen.getByText(/Final delivery estimate depends on the customer's delivery address\./i)).toBeInTheDocument();
+  expect(screen.getByText(/Final delivery estimate is verified at checkout using your delivery PIN code\./i)).toBeInTheDocument();
+});
+
+test("ProductDetails calculates PIN delivery estimate from backend, caches repeated lookups, and handles unavailable API", async () => {
+  API.get.mockImplementation((url) => {
+    if (url === "/products/p-pin") {
+      return Promise.resolve({
+        data: {
+          _id: "p-pin",
+          name: "Velankanni Brass Cross",
+          category: "Cross",
+          price: 499,
+          stock: 4,
+          image: "https://example.com/cross.jpg",
+          description: "Handcrafted cross",
+          reviews: [],
+        },
+      });
+    }
+    return Promise.resolve({ data: [] });
+  });
+
+  let deliveryPostCount = 0;
+  API.post.mockImplementation((url, body) => {
+    if (url === "/orders/delivery-estimate") {
+      deliveryPostCount += 1;
+      if (body.pincode === "600001") {
+        return Promise.resolve({
+          data: { available: true, status: "calculated", pincode: "600001", distanceKm: 340, label: "5–10 days" },
+        });
+      }
+      if (body.pincode === "110001") {
+        return Promise.resolve({
+          data: { available: true, status: "calculated", pincode: "110001", distanceKm: 2350, label: "10–12 days" },
+        });
+      }
+      return Promise.resolve({
+        data: { available: false, status: "unavailable", message: "Delivery estimate is temporarily unavailable right now." },
+      });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  render(
+    <MemoryRouter initialEntries={["/product/p-pin"]}>
+      <AuthContext.Provider value={{ user: null, token: null, setCartCount: jest.fn() }}>
+        <ModalProvider>
+          <CatalogProvider>
+            <Routes>
+              <Route path="/product/:id" element={<ProductDetails />} />
+            </Routes>
+          </CatalogProvider>
+        </ModalProvider>
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+
+  expect(await screen.findByRole("heading", { name: "Velankanni Brass Cross" })).toBeInTheDocument();
+  const pinInput = screen.getByLabelText(/Enter 6-digit delivery PIN code/i);
+  const checkBtn = screen.getByRole("button", { name: /Check/i });
+
+  // < 1000 km -> 5–10 days
+  fireEvent.change(pinInput, { target: { value: "600001" } });
+  fireEvent.click(checkBtn);
+  const nearResult = await screen.findByText(/340 km from Velankanni/i);
+  expect(nearResult).toHaveTextContent(/Estimated delivery to 600001: 5–10 days/i);
+  expect(deliveryPostCount).toBe(1);
+
+  // Repeat same PIN hits local cache (no duplicate API call)
+  fireEvent.click(checkBtn);
+  expect(deliveryPostCount).toBe(1);
+
+  // >= 1000 km -> 10–12 days
+  fireEvent.change(pinInput, { target: { value: "110001" } });
+  fireEvent.click(checkBtn);
+  const farResult = await screen.findByText(/2350 km from Velankanni/i);
+  expect(farResult).toHaveTextContent(/Estimated delivery to 110001: 10–12 days/i);
+
+  // Unavailable provider response shows honest unavailable message without crashing
+  fireEvent.change(pinInput, { target: { value: "500001" } });
+  fireEvent.click(checkBtn);
+  expect(await screen.findByText(/temporarily unavailable/i)).toBeInTheDocument();
 });
 
 test("Cart recalculates shipping from ₹50 to Free at ₹1,000 and shows delivery estimate before payment", async () => {
@@ -506,11 +587,12 @@ test("Cart recalculates shipping from ₹50 to Free at ₹1,000 and shows delive
   expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Shipping: Free (₹0)")).toBeInTheDocument();
   expect(screen.getByText((_c, n) => n?.tagName === "P" && n.textContent === "Total: ₹1000")).toBeInTheDocument();
 
-  // Open checkout confirmation modal -> delivery estimate & price breakdown visible before paying
+  // Open checkout confirmation modal -> delivery estimate & price breakdown visible before paying (and reuses cached estimate)
   fireEvent.click(screen.getByRole("button", { name: /Proceed to Checkout/i }));
-  expect(await screen.findByText(/5–10 days/i)).toBeInTheDocument();
-  expect(screen.getByText(/PIN Code:/i)).toBeInTheDocument();
-  expect(screen.getByText(/Total Payable:/i)).toHaveTextContent("₹1000");
+  const confirmDialog = await screen.findByRole("dialog");
+  expect(await within(confirmDialog).findByText(/5–10 days/i)).toBeInTheDocument();
+  expect(within(confirmDialog).getByText(/PIN Code:/i)).toBeInTheDocument();
+  expect(within(confirmDialog).getByText(/Total Payable:/i)).toHaveTextContent("₹1000");
 });
 
 test("Orders and AdminOrders display subtotal, shipping charge, total, and persisted delivery estimate", async () => {
