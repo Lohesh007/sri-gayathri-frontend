@@ -2,8 +2,8 @@
 
 .order-timeline {
   position: relative;
-  margin: 25px 0;
-  padding: 10px 5px;
+  margin: 22px 0;
+  padding: 10px 4px;
 }
 
 .timeline-progress-bar {
@@ -11,17 +11,17 @@
   top: 15px;
   left: 5%;
   right: 5%;
-  height: 4px;
-  background-color: #e0e0e0;
+  height: 3px;
+  background-color: var(--color-border-subtle);
   border-radius: 2px;
   z-index: 1;
 }
 
 .timeline-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #9b51e0, #f2c94c);
+  background: linear-gradient(90deg, var(--color-brand-primary), var(--color-brand-gold));
   border-radius: 2px;
-  transition: width 0.4s ease;
+  transition: width 0.35s ease;
 }
 
 .timeline-steps {
@@ -40,49 +40,42 @@
 }
 
 .timeline-step .step-dot {
-  width: 14px;
-  height: 14px;
-  background-color: #ffffff;
-  border: 3px solid #e0e0e0;
+  width: 13px;
+  height: 13px;
+  background-color: var(--color-surface-card);
+  border: 2px solid var(--color-border-strong);
   border-radius: 50%;
-  transition: all 0.3s ease;
+  transition: border-color 0.25s ease, background-color 0.25s ease;
 }
 
 .timeline-step .step-text {
   margin-top: 8px;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
-  color: #828282;
-  transition: color 0.3s ease;
+  color: var(--color-text-secondary);
 }
 
-/* Completed Step Styles */
 .timeline-step.completed .step-dot {
-  border-color: #9b51e0;
-  background-color: #9b51e0;
-  box-shadow: 0 0 8px rgba(155, 81, 224, 0.4);
+  border-color: var(--color-brand-primary);
+  background-color: var(--color-brand-primary);
 }
 
 .timeline-step.completed .step-text {
-  color: #333333;
+  color: var(--color-text-primary);
 }
 
-/* Active Step Styles */
 .timeline-step.active .step-dot {
-  border-color: #f2c94c;
-  background-color: #ffffff;
-  transform: scale(1.2);
-  box-shadow: 0 0 10px rgba(242, 201, 76, 0.6);
+  border-color: var(--color-brand-gold);
+  background-color: var(--color-surface-card);
 }
 
 .timeline-step.active .step-text {
-  color: #9b51e0;
+  color: var(--color-brand-primary);
   font-weight: 700;
 }
 
-/* Cancelled Step Styles */
 .order-timeline.cancelled {
-  margin: 15px 0;
+  margin: 14px 0;
 }
 
 .order-timeline.cancelled .timeline-step.cancelled {
@@ -91,100 +84,121 @@
 }
 
 .order-timeline.cancelled .step-dot {
-  border-color: #eb5757;
-  background-color: #eb5757;
-  box-shadow: 0 0 8px rgba(235, 87, 87, 0.4);
+  border-color: var(--color-danger);
+  background-color: var(--color-danger);
 }
 
 .order-timeline.cancelled .step-text {
-  color: #eb5757;
-  font-weight: bold;
+  color: var(--color-danger);
+  font-weight: 600;
   font-size: 13px;
 }
 
-/* Add Responsive Tweaks */
-@media (max-width: 480px) {
-  .timeline-step .step-text {
-    font-size: 9px;
-  }
-}
-
-/* Clickable Order Items */
 .order-item.clickable-item {
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 8px;
+  text-decoration: none;
+  color: inherit;
+  transition: background 0.2s ease;
+}
+
+.orders-title,
+.status,
+.edit-shipping-btn,
+.cancel-order-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.orders-title {
+  justify-content: flex-start;
+  width: 100%;
 }
 
 .order-item.clickable-item:hover {
-  background-color: #faf4ff;
-  transform: translateX(4px);
+  background-color: var(--color-surface-page);
 }
 
 .clickable-item .item-name {
-  color: #5e0099;
+  color: var(--color-text-primary);
   font-weight: 600;
-  transition: color 0.25s ease;
 }
 
 .order-item.clickable-item:hover .item-name {
-  color: #8b24d4;
+  color: var(--color-brand-primary);
   text-decoration: underline;
 }
 
-/* Order Actions Row */
 .order-actions-row {
   display: flex;
-  gap: 15px;
-  margin-top: 15px;
+  gap: 12px;
+  margin-top: 16px;
   flex-wrap: wrap;
 }
 
 .edit-shipping-btn {
-  background: #f0e6ff;
-  color: #5e0099;
-  border: 1px solid #c9a9ff;
-  padding: 10px 18px;
-  border-radius: 10px;
-  font-weight: 700;
+  background: var(--color-surface-secondary);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-strong);
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 13.5px;
+  min-height: 40px;
   cursor: pointer;
-  transition: all 0.25s ease;
+  transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .edit-shipping-btn:hover {
-  background: #5e0099;
-  color: white;
-  border-color: transparent;
+  background: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+  border-color: var(--color-brand-primary);
 }
 
 .order-instr-display {
   margin-top: 6px;
-  padding: 6px 12px;
-  background-color: #faf0ff;
-  border-left: 3px solid #9934e8;
-  border-radius: 4px;
-  font-style: italic;
+  padding: 6px 10px;
+  background-color: var(--color-surface-card);
+  border-left: 3px solid var(--color-brand-gold);
+  border-radius: var(--radius-xs);
   font-size: 13.5px;
-  color: #4a0072;
+  color: var(--color-text-secondary);
 }
 
 .edit-modal-subtitle {
   font-size: 13.5px;
-  color: #666;
-  margin-bottom: 18px;
+  color: var(--color-text-secondary);
+  margin-bottom: 16px;
+}
+
+.order-pricing-summary {
+  background: var(--color-surface-page);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  margin: 10px 0 12px;
+}
+
+.order-pricing-summary p {
+  margin: 4px 0;
 }
 
 @media (max-width: 480px) {
+  .timeline-step .step-text {
+    font-size: 10px;
+  }
+
   .order-actions-row {
     flex-direction: column;
     gap: 10px;
   }
-  
+
   .edit-shipping-btn,
   .cancel-order-btn {
     width: 100%;
-    margin-top: 0 !important;
   }
 }
 

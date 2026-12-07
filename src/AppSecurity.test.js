@@ -473,7 +473,7 @@ describe("Cart checkout initialization safety guards", () => {
 
     await waitFor(() => expect(API.post).toHaveBeenCalledWith(
       "/payment/create-order",
-      { deliveryInstructions: "" },
+      expect.objectContaining({ deliveryInstructions: "" }),
       expect.any(Object)
     ));
     await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(1));

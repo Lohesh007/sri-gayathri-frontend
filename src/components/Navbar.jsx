@@ -1,9 +1,11 @@
 // src/components/Navbar.jsx
-import React, { useContext, useState, useEffect } from "react";
+import React, { useContext, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
-import API from "../api";
+import { useCatalog } from "../context/CatalogContext";
+import { STORE_NAME, getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
+import { MenuIcon, CloseIcon, SearchIcon } from "./Icons";
 import "../styles/Navbar.css";
 import logo from "../assets/logo.png";
 
@@ -14,7 +16,6 @@ const Navbar = () => {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [allProducts, setAllProducts] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
@@ -26,17 +27,7 @@ const Navbar = () => {
   // Hide navbar search on /products page (Products page has its own search bar)
   const isProductsPage = location.pathname === "/products";
 
-  useEffect(() => {
-    const loadProducts = async () => {
-      try {
-        const res = await API.get("/products");
-        setAllProducts(res.data || []);
-      } catch (err) {
-        console.error("Load navbar search products failed:", err);
-      }
-    };
-    loadProducts();
-  }, []);
+  const { products: allProducts } = useCatalog({ autoFetch: !isAuthPage });
 
   const handleSearchChange = (val) => {
     setSearchQuery(val);
@@ -46,16 +37,14 @@ const Navbar = () => {
     }
     const query = val.toLowerCase().trim();
     const filtered = allProducts
-      .filter((p) => p.name.toLowerCase().includes(query))
+      .filter((p) => (p.name || "").toLowerCase().includes(query))
       .sort((a, b) => {
-        const aName = a.name.toLowerCase();
-        const bName = b.name.toLowerCase();
-        // Products starting with the query come first
+        const aName = (a.name || "").toLowerCase();
+        const bName = (b.name || "").toLowerCase();
         const aStarts = aName.startsWith(query);
         const bStarts = bName.startsWith(query);
         if (aStarts && !bStarts) return -1;
         if (!aStarts && bStarts) return 1;
-        // Then sort alphabetically
         return aName.localeCompare(bName);
       })
       .slice(0, 8);
@@ -67,10 +56,12 @@ const Navbar = () => {
     if (searchQuery.trim()) {
       navigate(`/products?search=${encodeURIComponent(searchQuery.trim())}`);
       setShowSuggestions(false);
+      setMenuOpen(false);
     }
   };
 
   const handleLogout = () => {
+    setMenuOpen(false);
     showConfirm({
       title: "Confirm Logout",
       message: "Are you sure you want to log out?",
@@ -79,60 +70,77 @@ const Navbar = () => {
       onConfirm: () => {
         logout();
         navigate("/login");
-      }
+      },
     });
   };
 
+  const tickerItems = [
+    { label: "AUTHENTIC STORE:", text: `${STORE_NAME} · Velankanni, Nagapattinam, Tamil Nadu` },
+    { label: "DEVOTIONAL GIFTS:", text: "Rosaries, Statues, Photos, Crosses & Keychains" },
+    { label: "BULK & PARISH INQUIRIES:", text: "WhatsApp +91 98420 04217" },
+  ];
+
   return (
     <>
-      <nav className="navbar">
-
-        {/* LOGO + TITLE — Clickable, goes to Home */}
-        <div className="nav-left" onClick={() => navigate("/")} style={{ cursor: "pointer" }}>
-          <img src={logo} alt="Logo" className="nav-logo" />
-          <h2 className="nav-title">Sri Gayathri Fancy & Religious</h2>
-        </div>
+      <nav className="navbar" aria-label="Primary navigation">
+        {/* LOGO + TITLE */}
+        <Link to="/" className="nav-left" onClick={() => setMenuOpen(false)}>
+          <img src={logo} alt={`${STORE_NAME} logo`} className="nav-logo" />
+          <span className="nav-title">{STORE_NAME}</span>
+        </Link>
 
         {/* SEARCH BAR — Hidden on /products page to avoid duplicate search bar */}
         {!isAuthPage && !isProductsPage && (
           <div className="nav-search-container">
-            <form onSubmit={handleSearchSubmit} className="nav-search-form" style={{ width: "100%", display: "flex" }}>
+            <form onSubmit={handleSearchSubmit} className="nav-search-form" role="search">
+              <SearchIcon size={16} className="nav-search-icon" />
               <input
-                type="text"
+                type="search"
+                aria-label="Search religious products"
                 placeholder="Search products..."
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 onFocus={() => setShowSuggestions(true)}
-                onBlur={() => setTimeout(() => setShowSuggestions(false), 250)}
+                onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
               />
             </form>
             {showSuggestions && suggestions.length > 0 && (
-              <div className="search-suggestions-dropdown">
+              <div className="search-suggestions-dropdown" role="listbox" aria-label="Search suggestions">
                 {suggestions.map((p) => (
-                  <div
+                  <button
                     key={p._id}
+                    type="button"
                     className="suggestion-item"
-                    onClick={() => {
+                    onMouseDown={(e) => {
+                      e.preventDefault();
                       navigate(`/product/${p._id}`);
                       setSearchQuery("");
+                      setShowSuggestions(false);
                     }}
                   >
-                    <img src={p.image} alt={p.name} />
+                    <img
+                      src={getSafeImageSrc(p.image)}
+                      alt={p.name}
+                      onError={handleImageFallback}
+                    />
                     <span>{p.name}</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
           </div>
         )}
 
-        {/* HAMBURGER ICON - mobile */}
-        <div 
-          className="hamburger" 
+        {/* HAMBURGER BUTTON - mobile */}
+        <button
+          type="button"
+          className="hamburger"
+          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={menuOpen}
           onClick={() => setMenuOpen(!menuOpen)}
         >
-          ☰
-        </div>
+          {menuOpen ? <CloseIcon size={22} /> : <MenuIcon size={22} />}
+        </button>
 
         {/* NAV LINKS */}
         <ul className={`nav-links ${menuOpen ? "open" : ""}`}>
@@ -163,12 +171,12 @@ const Navbar = () => {
 
               <li>
                 <Link to="/profile" onClick={() => setMenuOpen(false)}>
-                  Profile ({user?.username})
+                  Profile ({user?.username || "Account"})
                 </Link>
               </li>
 
               <li>
-                <button className="logout-btn" onClick={handleLogout}>
+                <button type="button" className="logout-btn" onClick={handleLogout}>
                   Logout
                 </button>
               </li>
@@ -182,24 +190,17 @@ const Navbar = () => {
         </ul>
       </nav>
 
-      {/* RUNNING ANNOUNCEMENT TICKER BAR (BELOW NAVBAR) */}
+      {/* ANNOUNCEMENT TICKER BAR */}
       <div className="announcement-ticker-bar">
         <div className="ticker-track">
-          <span className="ticker-item"><strong>FREE SHIPPING:</strong> No extra delivery charges on orders above ₹499!</span>
-          <span className="ticker-divider">•</span>
-          <span className="ticker-item"><strong>100% SAFE PACKAGING:</strong> Breakage-free protective bubble wrapping guaranteed!</span>
-          <span className="ticker-divider">•</span>
-          <span className="ticker-item"><strong>AUTHENTIC STORE:</strong> Located in Velankanni, Nagapattinam, Tamil Nadu</span>
-          <span className="ticker-divider">•</span>
-          <span className="ticker-item"><strong>BULK ORDERS &amp; CHURCH INQUIRIES:</strong> WhatsApp us at +91 9842004217</span>
-          <span className="ticker-divider">•</span>
-          <span className="ticker-item"><strong>FREE SHIPPING:</strong> No extra delivery charges on orders above ₹499!</span>
-          <span className="ticker-divider">•</span>
-          <span className="ticker-item"><strong>100% SAFE PACKAGING:</strong> Breakage-free protective bubble wrapping guaranteed!</span>
-          <span className="ticker-divider">•</span>
-          <span className="ticker-item"><strong>AUTHENTIC STORE:</strong> Located in Velankanni, Nagapattinam, Tamil Nadu</span>
-          <span className="ticker-divider">•</span>
-          <span className="ticker-item"><strong>BULK ORDERS &amp; CHURCH INQUIRIES:</strong> WhatsApp us at +91 9842004217</span>
+          {[...tickerItems, ...tickerItems].map((item, idx) => (
+            <React.Fragment key={idx}>
+              <span className="ticker-item">
+                <strong>{item.label}</strong> {item.text}
+              </span>
+              <span className="ticker-divider" aria-hidden="true">•</span>
+            </React.Fragment>
+          ))}
         </div>
       </div>
     </>

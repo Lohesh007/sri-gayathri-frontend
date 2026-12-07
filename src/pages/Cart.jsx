@@ -1,9 +1,26 @@
 // src/pages/Cart.jsx
-import React, { useEffect, useState, useContext, useRef } from "react";
+import React, { useEffect, useState, useContext, useMemo, useRef } from "react";
 import API from "../api";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
+import {
+  FREE_SHIPPING_THRESHOLD,
+  calculateCartTotals,
+  extractIndianPincode,
+  getSafeImageSrc,
+  handleImageFallback,
+  isValidIndianPincode,
+} from "../utils/productHelpers";
+import {
+  MapPinIcon,
+  CartIcon,
+  EditIcon,
+  WarningIcon,
+  UserIcon,
+  PhoneIcon,
+  CheckCircleIcon,
+} from "../components/Icons";
 import "../styles/cart.css";
 
 export const isPreviewHostname = (
@@ -27,13 +44,27 @@ export const isPreviewHostname = (
 
 const Cart = () => {
   const [cart, setCart] = useState([]);
-  const [total, setTotal] = useState(0);
   const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [pincodeInput, setPincodeInput] = useState("");
+  const [deliveryEstimate, setDeliveryEstimate] = useState({ status: "idle", data: null });
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [isPaying, setIsPaying] = useState(false);
   const payLockRef = useRef(false);
+  const estimateCacheRef = useRef(new Map());
+
+  const { subtotal, shippingCharge, totalAmount } = useMemo(
+    () => calculateCartTotals(cart),
+    [cart]
+  );
+
+  const resolvedPincode = useMemo(() => {
+    const typed = String(pincodeInput || "").trim();
+    if (typed) return typed;
+    return extractIndianPincode(user?.address || "");
+  }, [pincodeInput, user]);
 
   const releasePayLock = () => {
     payLockRef.current = false;
@@ -51,6 +82,7 @@ const Cart = () => {
 
     const fetchData = async () => {
       try {
+        setLoading(true);
         const cartRes = await API.get("/cart", {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -62,22 +94,84 @@ const Cart = () => {
         const items = cartRes.data?.items || [];
         setCart(items);
         setUser(userRes.data);
-
-        const totalAmount = items.reduce(
-          (sum, item) => sum + item.price * item.quantity,
-          0
+        setPincodeInput(
+          userRes.data?.pincode || extractIndianPincode(userRes.data?.address || "")
         );
-        setTotal(totalAmount);
 
         const totalQty = items.reduce((sum, item) => sum + item.quantity, 0);
         setCartCount(totalQty);
       } catch (err) {
         console.error("Failed to load cart details:", err);
+      } finally {
+        setLoading(false);
       }
     };
 
     fetchData();
   }, [token, navigate, setCartCount]);
+
+  useEffect(() => {
+    if (!confirmOpen) return;
+    const handleKey = (e) => {
+      if (e.key === "Escape" && !isPaying) {
+        setConfirmOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [confirmOpen, isPaying]);
+
+  const userAddressText = user?.address || "";
+
+  useEffect(() => {
+    if (editing || !user || cart.length === 0) return;
+    if (!isValidIndianPincode(resolvedPincode)) {
+      setDeliveryEstimate({ status: "missing_pincode", data: null });
+      return;
+    }
+
+    const cacheKey = `${resolvedPincode}|${userAddressText.trim()}`;
+    const cached = estimateCacheRef.current.get(cacheKey);
+    if (cached) {
+      setDeliveryEstimate({ status: "ready", data: cached });
+      return;
+    }
+
+    let cancelled = false;
+    const fetchEstimate = async () => {
+      setDeliveryEstimate({ status: "loading", data: null });
+      try {
+        const res = await API.post(
+          "/orders/delivery-estimate",
+          { pincode: resolvedPincode, address: userAddressText },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!cancelled) {
+          const estimateData = res?.data || null;
+          if (estimateData?.available) {
+            estimateCacheRef.current.set(cacheKey, estimateData);
+          }
+          setDeliveryEstimate({ status: "ready", data: estimateData });
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setDeliveryEstimate({
+            status: "ready",
+            data: err?.response?.data || {
+              available: false,
+              message:
+                "Live delivery estimate is currently unavailable (5–10 days within 1,000 km; 10–12 days at 1,000 km+ from Velankanni). You may still proceed with your order.",
+            },
+          });
+        }
+      }
+    };
+
+    fetchEstimate();
+    return () => {
+      cancelled = true;
+    };
+  }, [confirmOpen, editing, resolvedPincode, userAddressText, user, cart.length, token]);
 
   // Quantity update
   const updateQty = async (id, qty) => {
@@ -108,13 +202,6 @@ const Cart = () => {
       );
       setCart(updatedItems);
       setCartCount(updatedItems.reduce((sum, item) => sum + item.quantity, 0));
-
-      setTotal(
-        updatedItems.reduce(
-          (sum, item) => sum + item.price * item.quantity,
-          0
-        )
-      );
     } catch (err) {
       console.error("Failed to update cart quantity:", err);
       showAlert({
@@ -141,7 +228,6 @@ const Cart = () => {
           const updated = cart.filter((i) => i._id !== id);
           setCart(updated);
           setCartCount(updated.reduce((sum, item) => sum + item.quantity, 0));
-          setTotal(updated.reduce((sum, item) => sum + item.price * item.quantity, 0));
         } catch (err) {
           console.error("Remove item error:", err);
           showAlert({
@@ -156,30 +242,53 @@ const Cart = () => {
 
   // Save edited user details
   const saveDetails = async () => {
-    if (!user.username.trim()) {
+    const cleanName = (user?.username || "").trim();
+    const cleanMobile = String(user?.mobile || "").trim();
+    const cleanAddress = (user?.address || "").trim();
+    const cleanPincode = String(pincodeInput || "").trim();
+
+    if (!cleanName) {
       showAlert({ title: "Validation Error", message: "Name cannot be empty", type: "error" });
       return;
     }
-    if (!/^\d{10}$/.test(user.mobile)) {
+    if (!/^\d{10}$/.test(cleanMobile)) {
       showAlert({ title: "Validation Error", message: "Please enter a valid 10-digit mobile number", type: "error" });
       return;
     }
-    if (!user.address.trim()) {
+    if (!cleanAddress) {
       showAlert({ title: "Validation Error", message: "Delivery address cannot be empty", type: "error" });
       return;
     }
+    if (cleanPincode && !isValidIndianPincode(cleanPincode)) {
+      showAlert({ title: "Validation Error", message: "Please enter a valid 6-digit Indian PIN code", type: "error" });
+      return;
+    }
+
+    const addressWithPin =
+      cleanPincode && !extractIndianPincode(cleanAddress)
+        ? `${cleanAddress}, PIN: ${cleanPincode}`
+        : cleanAddress;
 
     try {
       await API.put(
         "/users/update-profile",
         {
-          username: user.username,
-          mobile: user.mobile,
-          address: user.address,
+          username: cleanName,
+          mobile: cleanMobile,
+          address: addressWithPin,
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
+      setUser((prev) => ({
+        ...prev,
+        username: cleanName,
+        mobile: cleanMobile,
+        address: addressWithPin,
+      }));
+      if (cleanPincode) {
+        setPincodeInput(cleanPincode);
+      }
       setEditing(false);
       showAlert({
         title: "Success",
@@ -200,9 +309,18 @@ const Cart = () => {
   const payNow = async () => {
     if (payLockRef.current || isPaying) return;
 
+    if (pincodeInput.trim() && !isValidIndianPincode(pincodeInput.trim())) {
+      showAlert({
+        title: "Validation Error",
+        message: "Please enter a valid 6-digit Indian PIN code in Edit Details before paying.",
+        type: "error",
+      });
+      return;
+    }
+
     showConfirm({
       title: "Confirm Order & Pay",
-      message: `Are you sure you want to place this order and proceed to payment of ₹${total}?`,
+      message: `Are you sure you want to place this order and proceed to payment of ₹${totalAmount}?`,
       type: "info",
       confirmText: "Yes, Pay Now",
       onConfirm: async () => {
@@ -244,7 +362,13 @@ const Cart = () => {
 
           const res = await API.post(
             "/payment/create-order",
-            { deliveryInstructions },
+            {
+              deliveryInstructions,
+              pincode: isValidIndianPincode(resolvedPincode) ? resolvedPincode : undefined,
+              expectedSubtotal: subtotal,
+              expectedShippingCharge: shippingCharge,
+              expectedTotalAmount: totalAmount,
+            },
             { headers: { Authorization: `Bearer ${token}` } }
           );
 
@@ -252,7 +376,7 @@ const Cart = () => {
 
           const options = {
             key: razorpayKey,
-            amount: amount * 100, // in paise
+            amount: Math.round(Number(amount) * 100), // backend-verified subtotal + shipping in paise
             currency: "INR",
             name: "Sri Gayathri Religious",
             description: "Checkout Payment",
@@ -263,7 +387,7 @@ const Cart = () => {
 
             handler: async (response) => {
               try {
-                await API.post(
+                const placeRes = await API.post(
                   "/orders/place",
                   {
                     razorpay_order_id: response.razorpay_order_id,
@@ -274,13 +398,24 @@ const Cart = () => {
                   { headers: { Authorization: `Bearer ${token}` } }
                 );
 
+                const placedOrder = placeRes?.data?.order;
+                const shippingText =
+                  Number(placedOrder?.shippingCharge ?? shippingCharge) === 0
+                    ? "Free (₹0)"
+                    : `₹${placedOrder?.shippingCharge ?? shippingCharge}`;
+                const estLabel =
+                  placedOrder?.deliveryEstimate?.label ||
+                  (deliveryEstimate.data?.available ? deliveryEstimate.data.label : "");
+                const confirmationMessage = placedOrder?._id
+                  ? `Order #${String(placedOrder._id).slice(-6)} placed successfully! Subtotal: ₹${placedOrder.subtotal ?? subtotal}, Shipping: ${shippingText}, Total Paid: ₹${placedOrder.totalAmount ?? totalAmount}${estLabel ? `. Estimated Delivery: ${estLabel}` : ""}.`
+                  : "Order placed successfully!";
+
                 setCart([]);
-                setTotal(0);
                 setCartCount(0); // clear cart count on successful placement
                 setConfirmOpen(false);
                 showAlert({
                   title: "Success",
-                  message: "Order placed successfully!",
+                  message: confirmationMessage,
                   type: "success",
                   onConfirm: () => navigate("/orders")
                 });
@@ -313,26 +448,40 @@ const Cart = () => {
     });
   };
 
+  const totalItemsQty = cart.reduce((sum, item) => sum + item.quantity, 0);
+
   return (
     <div className="cart-container">
       <h1 className="cart-title">Your Cart</h1>
 
+      {/* Loading State */}
+      {loading && (
+        <div className="empty-cart">
+          <div className="auth-loader" style={{ margin: "0 auto 12px" }} />
+          <p>Loading your cart...</p>
+        </div>
+      )}
+
       {/* Empty Cart */}
-      {cart.length === 0 && (
+      {!loading && cart.length === 0 && (
         <div className="empty-cart">
           <p>Your cart is empty.</p>
-          <button className="gold-btn" onClick={() => navigate("/products")}>
+          <button type="button" className="gold-btn" onClick={() => navigate("/products")}>
             Continue Shopping
           </button>
         </div>
       )}
 
       {/* Cart Items */}
-      {cart.map((item) => {
+      {!loading && cart.map((item) => {
         const stock = item.productId?.stock ?? 999;
         return (
           <div className="cart-item" key={item._id}>
-            <img src={item.image} alt={item.name} />
+            <img
+              src={getSafeImageSrc(item.image)}
+              alt={item.name}
+              onError={handleImageFallback}
+            />
 
             <div className="cart-details">
               <h3>{item.name}</h3>
@@ -340,7 +489,9 @@ const Cart = () => {
 
               {/* Quantity Controls */}
               <div className="qty-box">
-                <button 
+                <button
+                  type="button"
+                  aria-label={`Decrease quantity of ${item.name}`}
                   onClick={() => updateQty(item._id, item.quantity - 1)}
                   disabled={item.quantity <= 1}
                 >
@@ -349,7 +500,9 @@ const Cart = () => {
 
                 <span>{item.quantity}</span>
 
-                <button 
+                <button
+                  type="button"
+                  aria-label={`Increase quantity of ${item.name}`}
                   onClick={() => updateQty(item._id, item.quantity + 1)}
                   disabled={item.quantity >= stock}
                 >
@@ -357,7 +510,11 @@ const Cart = () => {
                 </button>
               </div>
 
-              <button className="remove-btn" onClick={() => removeItem(item._id)}>
+              <button
+                type="button"
+                className="remove-btn"
+                onClick={() => removeItem(item._id)}
+              >
                 Remove
               </button>
             </div>
@@ -366,13 +523,32 @@ const Cart = () => {
       })}
 
       {/* Summary */}
-      {cart.length > 0 && (
+      {!loading && cart.length > 0 && (
         <div className="summary-box">
           <h2>Order Summary</h2>
-          <p><strong>Items:</strong> {cart.length}</p>
-          <p><strong>Total:</strong> ₹{total}</p>
+          <p><strong>Items:</strong> {totalItemsQty}</p>
+          <p><strong>Subtotal:</strong> ₹{subtotal}</p>
+          <p>
+            <strong>Shipping:</strong>{" "}
+            {shippingCharge === 0 ? "Free (₹0)" : `₹${shippingCharge}`}
+          </p>
+          {shippingCharge > 0 && (
+            <p className="cart-shipping-hint">
+              Add ₹{FREE_SHIPPING_THRESHOLD - subtotal} more for free shipping on orders ₹1,000 and above.
+            </p>
+          )}
+          {deliveryEstimate.data?.available && (
+            <p className="cart-shipping-hint">
+              <strong>Estimated Delivery ({deliveryEstimate.data.pincode || resolvedPincode}):</strong>{" "}
+              {deliveryEstimate.data.label}
+              {typeof deliveryEstimate.data.distanceKm === "number"
+                ? ` (${deliveryEstimate.data.distanceKm} km from Velankanni)`
+                : ""}
+            </p>
+          )}
+          <p><strong>Total:</strong> ₹{totalAmount}</p>
 
-          <button className="gold-btn" onClick={() => setConfirmOpen(true)}>
+          <button type="button" className="gold-btn" onClick={() => setConfirmOpen(true)}>
             Proceed to Checkout
           </button>
         </div>
@@ -380,31 +556,73 @@ const Cart = () => {
 
       {/* Confirmation Popup */}
       {confirmOpen && user && (
-        <div className="confirm-overlay">
+        <div
+          className="confirm-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="checkout-confirm-title"
+        >
           <div className="confirm-box">
-            <h2 className="confirm-title">✨ Checkout Confirmation</h2>
+            <h2 id="checkout-confirm-title" className="confirm-title">
+              Checkout Confirmation
+            </h2>
 
             {/* NOT EDITING VIEW */}
             {!editing ? (
               <>
                 <div className="checkout-summary-section">
-                  <h4 className="section-subtitle">📍 Shipping Details</h4>
+                  <h4 className="section-subtitle">
+                    <MapPinIcon size={16} /> Shipping Details
+                  </h4>
                   <div className="confirm-info">
-                    <p><strong>Name:</strong> {user.username}</p>
-                    <p><strong>Mobile:</strong> {user.mobile}</p>
-                    <p><strong>Address:</strong> {user.address}</p>
+                    <p><strong>Name:</strong> {user.username || "—"}</p>
+                    <p><strong>Mobile:</strong> {user.mobile || "Not set"}</p>
+                    <p><strong>Address:</strong> {user.address || "Not set"}</p>
+                    <p><strong>PIN Code:</strong> {isValidIndianPincode(resolvedPincode) ? resolvedPincode : "Not set"}</p>
                     {deliveryInstructions && (
                       <p className="confirm-instr-note"><strong>Note:</strong> "{deliveryInstructions}"</p>
                     )}
                   </div>
                 </div>
 
+                <div className="checkout-estimate-box" aria-label="Estimated delivery timeframe">
+                  {deliveryEstimate.status === "loading" ? (
+                    <p style={{ margin: 0 }}>
+                      <strong>Estimated Delivery:</strong> Checking distance from Velankanni...
+                    </p>
+                  ) : deliveryEstimate.data?.available ? (
+                    <p style={{ margin: 0 }}>
+                      <strong>Estimated Delivery:</strong> {deliveryEstimate.data.label}
+                      {typeof deliveryEstimate.data.distanceKm === "number"
+                        ? ` (${deliveryEstimate.data.distanceKm} km from Velankanni)`
+                        : ""}
+                    </p>
+                  ) : deliveryEstimate.status === "missing_pincode" ? (
+                    <p style={{ margin: 0 }}>
+                      <strong>Estimated Delivery:</strong> Enter a valid 6-digit PIN code in Edit Details to check delivery timeframe (5–10 days within 1,000 km; 10–12 days at 1,000 km+).
+                    </p>
+                  ) : (
+                    <p style={{ margin: 0 }}>
+                      <strong>Estimated Delivery:</strong>{" "}
+                      {deliveryEstimate.data?.message ||
+                        "Delivery estimate unavailable (5–10 days within 1,000 km; 10–12 days at 1,000 km+ from Velankanni). You may proceed with your order."}
+                    </p>
+                  )}
+                </div>
+
                 <div className="checkout-summary-section">
-                  <h4 className="section-subtitle">🛒 Items Review</h4>
+                  <h4 className="section-subtitle">
+                    <CartIcon size={16} /> Items Review ({totalItemsQty})
+                  </h4>
                   <div className="checkout-items-list">
                     {cart.map((item) => (
                       <div className="checkout-item-row" key={item._id}>
-                        <img src={item.image} alt={item.name} className="checkout-item-thumb" />
+                        <img
+                          src={getSafeImageSrc(item.image)}
+                          alt={item.name}
+                          className="checkout-item-thumb"
+                          onError={handleImageFallback}
+                        />
                         <div className="checkout-item-info">
                           <span className="checkout-item-name">{item.name}</span>
                           <span className="checkout-item-qty-price">
@@ -416,24 +634,50 @@ const Cart = () => {
                   </div>
                 </div>
 
+                <div className="checkout-price-breakdown">
+                  <div className="checkout-breakdown-row">
+                    <span>Subtotal</span>
+                    <strong>₹{subtotal}</strong>
+                  </div>
+                  <div className="checkout-breakdown-row">
+                    <span>Shipping</span>
+                    <strong>{shippingCharge === 0 ? "Free (₹0)" : `₹${shippingCharge}`}</strong>
+                  </div>
+                </div>
+
                 <h3 className="confirm-total">
-                  Total Payable: <span>₹{total}</span>
+                  Total Payable: <span>₹{totalAmount}</span>
                 </h3>
 
                 <div className="confirm-actions">
                   <button
+                    type="button"
                     className="checkout-modal-btn gold"
                     onClick={payNow}
                     disabled={isPaying}
                   >
-                    {isPaying ? "Processing..." : "✔ Confirm & Pay"}
+                    {isPaying ? (
+                      "Processing..."
+                    ) : (
+                      <>
+                        <CheckCircleIcon size={16} /> Confirm & Pay
+                      </>
+                    )}
                   </button>
 
-                  <button className="checkout-modal-btn purple" onClick={() => setEditing(true)}>
-                    ✏ Edit Details
+                  <button
+                    type="button"
+                    className="checkout-modal-btn purple"
+                    onClick={() => setEditing(true)}
+                  >
+                    <EditIcon size={15} /> Edit Details
                   </button>
 
-                  <button className="checkout-modal-btn cancel" onClick={() => setConfirmOpen(false)}>
+                  <button
+                    type="button"
+                    className="checkout-modal-btn cancel"
+                    onClick={() => setConfirmOpen(false)}
+                  >
                     Cancel
                   </button>
                 </div>
@@ -441,46 +685,76 @@ const Cart = () => {
             ) : (
               <>
                 {/* EDIT MODE */}
-                <h3 className="edit-title">✏ Edit Delivery Details</h3>
+                <h3 className="edit-title">
+                  <EditIcon size={17} /> Edit Delivery Details
+                </h3>
 
                 <div className="checkout-edit-field">
-                  <label className="checkout-edit-label">👤 Recipient Name</label>
+                  <label htmlFor="cart-edit-name" className="checkout-edit-label">
+                    <UserIcon size={15} /> Recipient Name
+                  </label>
                   <input
+                    id="cart-edit-name"
                     className="edit-input"
                     type="text"
-                    value={user.username}
+                    value={user.username || ""}
                     onChange={(e) => setUser({ ...user, username: e.target.value })}
                     placeholder="Enter recipient's full name"
                   />
                 </div>
 
                 <div className="checkout-edit-field">
-                  <label className="checkout-edit-label">📞 Contact Mobile Number</label>
+                  <label htmlFor="cart-edit-mobile" className="checkout-edit-label">
+                    <PhoneIcon size={15} /> Contact Mobile Number
+                  </label>
                   <input
+                    id="cart-edit-mobile"
                     className="edit-input"
                     type="text"
-                    value={user.mobile}
+                    value={user.mobile || ""}
                     onChange={(e) => setUser({ ...user, mobile: e.target.value })}
                     placeholder="10-digit mobile number"
                   />
                 </div>
 
                 <div className="checkout-edit-field address-field">
-                  <label className="checkout-edit-label delivery-address-header">📍 Complete Delivery Address (Required)</label>
+                  <label htmlFor="cart-edit-address" className="checkout-edit-label delivery-address-header">
+                    <MapPinIcon size={15} /> Complete Delivery Address (Required)
+                  </label>
                   <textarea
+                    id="cart-edit-address"
                     className="edit-textarea"
-                    value={user.address}
+                    value={user.address || ""}
                     onChange={(e) => setUser({ ...user, address: e.target.value })}
                     placeholder="Enter your complete house number, street details, landmark, city, state, and pincode..."
                   />
                   <span className="address-warning-note">
-                    ⚠️ Please double-check your pincode and street address to guarantee smooth delivery.
+                    <WarningIcon size={14} /> Please double-check your pincode and street address to help ensure accurate delivery.
                   </span>
                 </div>
 
                 <div className="checkout-edit-field">
-                  <label className="checkout-edit-label">📝 Special Delivery Instructions (Optional)</label>
+                  <label htmlFor="cart-edit-pincode" className="checkout-edit-label">
+                    <MapPinIcon size={15} /> Delivery PIN Code
+                  </label>
                   <input
+                    id="cart-edit-pincode"
+                    className="edit-input"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={pincodeInput}
+                    onChange={(e) => setPincodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="6-digit Indian PIN code (e.g. 600001)"
+                  />
+                </div>
+
+                <div className="checkout-edit-field">
+                  <label htmlFor="cart-edit-notes" className="checkout-edit-label">
+                    <EditIcon size={15} /> Special Delivery Instructions (Optional)
+                  </label>
+                  <input
+                    id="cart-edit-notes"
                     className="edit-input"
                     type="text"
                     value={deliveryInstructions}
@@ -490,11 +764,19 @@ const Cart = () => {
                 </div>
 
                 <div className="confirm-actions">
-                  <button className="checkout-modal-btn gold" onClick={saveDetails}>
-                    💾 Save Details
+                  <button
+                    type="button"
+                    className="checkout-modal-btn gold"
+                    onClick={saveDetails}
+                  >
+                    Save Details
                   </button>
 
-                  <button className="checkout-modal-btn cancel" onClick={() => setEditing(false)}>
+                  <button
+                    type="button"
+                    className="checkout-modal-btn cancel"
+                    onClick={() => setEditing(false)}
+                  >
                     Cancel
                   </button>
                 </div>

@@ -1,7 +1,10 @@
 // src/pages/Signup.jsx
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import API from "../api";
+import { STORE_NAME } from "../utils/productHelpers";
+import { EyeIcon, EyeOffIcon, CheckCircleIcon, AlertCircleIcon } from "../components/Icons";
+import { PasswordFeedback, evaluatePassword } from "../components/PasswordFeedback";
 import "../styles/Auth.css";
 
 const Signup = () => {
@@ -26,35 +29,14 @@ const Signup = () => {
   // Real-time Validation Checks
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email);
   const isMobileValid = /^\d{10}$/.test(form.mobile);
-
-  const criteria = {
-    length: form.password.length >= 8,
-    number: /\d/.test(form.password),
-    special: /[!@#$%^&*(),.?":{}|<>]/.test(form.password),
-  };
-
+  const { criteria } = evaluatePassword(form.password);
   const matchesConfirm = form.password !== "" && form.password === form.confirmPassword;
 
-  // Password Strength Score
-  const getPasswordStrength = () => {
-    if (!form.password) return { label: "", class: "", score: 0 };
-    let score = 0;
-    if (criteria.length) score++;
-    if (criteria.number) score++;
-    if (criteria.special) score++;
-
-    if (score <= 1) return { label: "Weak 🔴", class: "strength-weak", score };
-    if (score === 2) return { label: "Medium 🟡", class: "strength-medium", score };
-    return { label: "Strong 🟢", class: "strength-strong", score };
-  };
-
-  const strength = getPasswordStrength();
-
   const validate = () => {
-    if (!form.username) return "Full Name is required";
+    if (!form.username.trim()) return "Full Name is required";
     if (!isEmailValid) return "Please enter a valid email address";
     if (!isMobileValid) return "Mobile number must be exactly 10 digits";
-    if (!form.address) return "Delivery Address is required";
+    if (!form.address.trim()) return "Delivery Address is required";
     if (!criteria.length) return "Password must be at least 8 characters long";
     if (!criteria.number || !criteria.special) return "Password must meet all complexity requirements";
     if (!matchesConfirm) return "Passwords do not match";
@@ -87,7 +69,7 @@ const Signup = () => {
   return (
     <div className="auth-container">
       <div className="auth-box">
-        <h1 className="auth-title">Sri Gayathri Religious</h1>
+        <h1 className="auth-title">{STORE_NAME}</h1>
 
         {step === "form" && (
           <>
@@ -98,6 +80,7 @@ const Signup = () => {
             <form onSubmit={handleSignup} className="auth-form">
               <div className="input-group">
                 <input
+                  aria-label="Full Name"
                   className={`auth-input ${form.username ? "valid-input" : ""}`}
                   placeholder="Full Name"
                   value={form.username}
@@ -108,6 +91,7 @@ const Signup = () => {
 
               <div className="input-group">
                 <input
+                  aria-label="Email Address"
                   className={`auth-input ${form.email ? (isEmailValid ? "valid-input" : "invalid-input") : ""}`}
                   type="email"
                   placeholder="Email Address"
@@ -119,6 +103,7 @@ const Signup = () => {
 
               <div className="input-group">
                 <input
+                  aria-label="Mobile Number (10 digits)"
                   className={`auth-input ${form.mobile ? (isMobileValid ? "valid-input" : "invalid-input") : ""}`}
                   placeholder="Mobile Number (10 digits)"
                   value={form.mobile}
@@ -129,6 +114,7 @@ const Signup = () => {
 
               <div className="input-group">
                 <textarea
+                  aria-label="Full Delivery Address"
                   className={`auth-input ${form.address ? "valid-input" : ""}`}
                   placeholder="Full Delivery Address"
                   value={form.address}
@@ -139,45 +125,29 @@ const Signup = () => {
 
               <div className="input-group password-group">
                 <input
+                  aria-label="Password (minimum 8 characters)"
                   className={`auth-input password ${form.password ? (criteria.length && criteria.number && criteria.special ? "valid-input" : "invalid-input") : ""}`}
                   type={showPassword ? "text" : "password"}
-                  placeholder="Password (min 8 chars)"
+                  placeholder="Password (min 8 characters)"
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                   required
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   className="password-toggle-btn"
                   onClick={() => setShowPassword(!showPassword)}
                 >
-                  {showPassword ? "🙈" : "👁️"}
+                  {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
                 </button>
               </div>
 
-              {form.password && (
-                <div className="password-feedback-panel">
-                  <div className="strength-meter-bar">
-                    <div className={`bar-fill ${strength.class}`} style={{ width: `${(strength.score / 3) * 100}%` }}></div>
-                  </div>
-                  <span className="strength-label">Strength: <strong>{strength.label}</strong></span>
-
-                  <ul className="criteria-list">
-                    <li className={criteria.length ? "met" : "unmet"}>
-                      {criteria.length ? "✔" : "○"} At least 8 characters
-                    </li>
-                    <li className={criteria.number ? "met" : "unmet"}>
-                      {criteria.number ? "✔" : "○"} Contains at least 1 number
-                    </li>
-                    <li className={criteria.special ? "met" : "unmet"}>
-                      {criteria.special ? "✔" : "○"} Contains at least 1 special char
-                    </li>
-                  </ul>
-                </div>
-              )}
+              <PasswordFeedback password={form.password} />
 
               <div className="input-group password-group">
                 <input
+                  aria-label="Confirm Password"
                   className={`auth-input password ${form.confirmPassword ? (matchesConfirm ? "valid-input" : "invalid-input") : ""}`}
                   type={showConfirmPassword ? "text" : "password"}
                   placeholder="Confirm Password"
@@ -189,27 +159,36 @@ const Signup = () => {
                 />
                 <button
                   type="button"
+                  aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
                   className="password-toggle-btn"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                 >
-                  {showConfirmPassword ? "🙈" : "👁️"}
+                  {showConfirmPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
                 </button>
               </div>
 
               {form.confirmPassword && (
                 <div className={`confirm-match-label ${matchesConfirm ? "success" : "error"}`}>
-                  {matchesConfirm ? "✔ Passwords match" : "❌ Passwords do not match"}
+                  {matchesConfirm ? (
+                    <>
+                      <CheckCircleIcon size={14} /> Passwords match
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircleIcon size={14} /> Passwords do not match
+                    </>
+                  )}
                 </div>
               )}
 
-              <button className="auth-btn" disabled={loading}>
+              <button type="submit" className="auth-btn" disabled={loading}>
                 {loading ? "Creating..." : "Sign Up"}
               </button>
             </form>
 
             <p className="auth-links">
               Already have an account?{" "}
-              <span onClick={() => navigate("/login")}>Login</span>
+              <Link to="/login" className="auth-inline-link">Login</Link>
             </p>
           </>
         )}

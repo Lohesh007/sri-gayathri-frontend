@@ -4,6 +4,7 @@ import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import API from "../api";
 import { useNavigate, Link } from "react-router-dom";
+import { PackageIcon, CartIcon, CheckCircleIcon } from "../components/Icons";
 import "../styles/ProfilePage.css";
 
 const Profile = () => {
@@ -104,6 +105,9 @@ const Profile = () => {
 
   if (!profile) return <div className="profile-loading">Unable to load profile.</div>;
 
+  const displayName = profile?.username?.trim() || "Customer";
+  const avatarInitial = displayName.charAt(0).toUpperCase();
+
   return (
     <div className="profile-dashboard-wrapper">
       <div className="dashboard-container">
@@ -111,17 +115,17 @@ const Profile = () => {
         {/* SIDEBAR NAVIGATION */}
         <aside className="dashboard-sidebar">
           <div className="sidebar-header">
-            <div className="sidebar-avatar">
-              {profile.username[0].toUpperCase()}
+            <div className="sidebar-avatar" aria-hidden="true">
+              {avatarInitial}
             </div>
-            <h3>{profile.username}</h3>
+            <h3>{displayName}</h3>
             <span className="user-role-badge">
-              {profile.isAdmin ? "Administrator" : "Verified Customer"}
+              {profile?.isAdmin ? "Administrator" : "Verified Customer"}
             </span>
           </div>
 
-          <nav className="sidebar-nav">
-            <button className="nav-item active">Account Overview</button>
+          <nav className="sidebar-nav" aria-label="Profile navigation">
+            <button type="button" className="nav-item active">Account Overview</button>
             <Link to="/orders" className="nav-item-link">My Orders ({stats.ordersCount})</Link>
             <Link to="/cart" className="nav-item-link">My Shopping Cart ({stats.cartItemsCount})</Link>
             <Link to="/products" className="nav-item-link">Browse Shop</Link>
@@ -129,12 +133,12 @@ const Profile = () => {
         </aside>
 
         {/* MAIN PANEL CONTENT */}
-        <main className="dashboard-main">
+        <div className="dashboard-main">
           
           {/* STATS OVERVIEW CARDS */}
           <section className="stats-row">
             <div className="stat-card orders">
-              <div className="stat-icon">&#9634;</div>
+              <div className="stat-icon" aria-hidden="true"><PackageIcon size={24} /></div>
               <div className="stat-info">
                 <h3>{stats.ordersCount}</h3>
                 <p>Total Orders Placed</p>
@@ -142,7 +146,7 @@ const Profile = () => {
             </div>
 
             <div className="stat-card cart">
-              <div className="stat-icon">&#9675;</div>
+              <div className="stat-icon" aria-hidden="true"><CartIcon size={24} /></div>
               <div className="stat-info">
                 <h3>{stats.cartItemsCount}</h3>
                 <p>Items in Your Cart</p>
@@ -150,7 +154,7 @@ const Profile = () => {
             </div>
 
             <div className="stat-card status">
-              <div className="stat-icon">&#10022;</div>
+              <div className="stat-icon" aria-hidden="true"><CheckCircleIcon size={24} /></div>
               <div className="stat-info">
                 <h3>Active</h3>
                 <p>Account Standing</p>
@@ -265,7 +269,7 @@ const Profile = () => {
             )}
 
           </div>
-        </main>
+        </div>
 
       </div>
     </div>

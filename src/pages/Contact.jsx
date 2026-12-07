@@ -2,6 +2,8 @@
 import React, { useState, useContext, useRef } from "react";
 import { ModalContext } from "../context/ModalContext";
 import ReCaptchaCheckbox from "../components/ReCaptchaCheckbox";
+import { STORE_NAME } from "../utils/productHelpers";
+import { MapPinIcon, PhoneIcon, MailIcon } from "../components/Icons";
 import "../styles/AboutContact.css";
 import emailjs from "@emailjs/browser";
 
@@ -98,7 +100,7 @@ const Contact = () => {
       setHoneypot("");
       resetCaptcha();
       showAlert({
-        title: "Message Sent! ✉️",
+        title: "Message Sent!",
         message: "Thank you for reaching out! We have successfully received your inquiry and will get back to you shortly.",
         type: "success",
       });
@@ -177,7 +179,7 @@ const Contact = () => {
           recordSubmission(Date.now());
           resetCaptcha();
           showAlert({
-            title: "Message Sent! ✉️",
+            title: "Message Sent!",
             message: "Thank you for reaching out! We have successfully received your inquiry and will get back to you shortly.",
             type: "success"
           });
@@ -215,9 +217,11 @@ const Contact = () => {
           
           {/* LEFT COLUMN: DIRECT CONTACT DETAILS */}
           <div className="about-card contact-details-panel">
-            <h2 className="about-section-title">📍 Store Location</h2>
+            <h2 className="about-section-title">
+              <MapPinIcon size={20} className="inline-gold-icon" /> Store Location
+            </h2>
             <p>
-              <strong>Sri Gayathri Fancy & Religious</strong> <br />
+              <strong>{STORE_NAME}</strong> <br />
               No.02, Annai Shopping Centre (North), Beach Road, <br />
               Velankanni, Nagapattinam, Tamil Nadu, India.
             </p>
@@ -228,21 +232,23 @@ const Contact = () => {
                 rel="noopener noreferrer"
                 className="styled-link"
               >
-                📍 Get Directions on Google Maps
+                <MapPinIcon size={15} /> Get Directions on Google Maps
               </a>
             </p>
 
             <hr className="divider-line" />
 
-            <h2 className="about-section-title">📞 Connect Directly</h2>
+            <h2 className="about-section-title">
+              <PhoneIcon size={20} className="inline-gold-icon" /> Connect Directly
+            </h2>
             <p className="contact-item-row">
-              <strong>WhatsApp & Calls:</strong>{" "}
+              <strong>WhatsApp &amp; Calls:</strong>{" "}
               <a href="https://wa.me/919842004217" target="_blank" rel="noopener noreferrer">
                 +91 9842004217
               </a>
             </p>
             <p className="contact-item-row">
-              <strong>Landline support:</strong>{" "}
+              <strong>Phone Support:</strong>{" "}
               <a href="tel:+919597580853">
                 +91 9597580853
               </a>
@@ -257,8 +263,10 @@ const Contact = () => {
 
           {/* RIGHT COLUMN: INQUIRY FORM */}
           <div className="about-card contact-form-panel">
-            <h2 className="about-section-title">✉️ Send an Inquiry</h2>
-            <p>Fill out the form below and our store staff will email you back within 24 hours.</p>
+            <h2 className="about-section-title">
+              <MailIcon size={20} className="inline-gold-icon" /> Send an Inquiry
+            </h2>
+            <p>Fill out the form below and our store staff will reply by email.</p>
 
             <form onSubmit={handleSubmit} className="contact-form" noValidate>
               <div
@@ -277,7 +285,9 @@ const Contact = () => {
                 />
               </div>
 
+              <label htmlFor="contact-name" className="contact-field-label">Full Name</label>
               <input
+                id="contact-name"
                 type="text"
                 placeholder="Enter Your Full Name"
                 value={form.name}
@@ -286,7 +296,9 @@ const Contact = () => {
                 required
               />
 
+              <label htmlFor="contact-email" className="contact-field-label">Email Address</label>
               <input
+                id="contact-email"
                 type="email"
                 placeholder="Enter Your Email Address"
                 value={form.email}
@@ -295,7 +307,9 @@ const Contact = () => {
                 required
               />
 
+              <label htmlFor="contact-message" className="contact-field-label">Message</label>
               <textarea
+                id="contact-message"
                 rows="5"
                 placeholder="Type your message, query, or bulk request details here..."
                 value={form.message}
@@ -303,24 +317,26 @@ const Contact = () => {
                 onChange={(e) => setForm({ ...form, message: e.target.value })}
                 required
               ></textarea>
-              <small style={{ color: "#666", textAlign: "right", display: "block", marginTop: "-8px", marginBottom: "10px" }}>
+              <small className="contact-char-counter">
                 {form.message.length}/{CONTACT_LIMITS.messageMax}
               </small>
 
-              <ReCaptchaCheckbox
-                siteKey={recaptchaSiteKey}
-                resetTrigger={captchaResetTrigger}
-                onVerify={(token) => setCaptchaToken(token || "")}
-                onExpire={() => setCaptchaToken("")}
-                onError={() => {
-                  setCaptchaToken("");
-                  showAlert({
-                    title: "CAPTCHA Error",
-                    message: "Unable to load CAPTCHA verification. Please refresh the page and try again.",
-                    type: "error",
-                  });
-                }}
-              />
+              <div className="recaptcha-fit-wrapper">
+                <ReCaptchaCheckbox
+                  siteKey={recaptchaSiteKey}
+                  resetTrigger={captchaResetTrigger}
+                  onVerify={(token) => setCaptchaToken(token || "")}
+                  onExpire={() => setCaptchaToken("")}
+                  onError={() => {
+                    setCaptchaToken("");
+                    showAlert({
+                      title: "CAPTCHA Error",
+                      message: "Unable to load CAPTCHA verification. Please refresh the page and try again.",
+                      type: "error",
+                    });
+                  }}
+                />
+              </div>
 
               <button type="submit" className="submit-btn" disabled={sending}>
                 {sending ? "Sending message..." : "Send Message"}

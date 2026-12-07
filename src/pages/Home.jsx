@@ -1,203 +1,270 @@
 // src/pages/Home.jsx
-import React, { useEffect, useState, useContext } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import API from "../api";
-import { ModalContext } from "../context/ModalContext";
+import { useCatalog } from "../context/CatalogContext";
+import { STORE_NAME, getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
+import { SparkleCrossIcon } from "../components/Icons";
 import "../styles/Home.css";
 
-import holyFamilyWhite from "../assets/images/holy_family_white_gold.jpg";
-import goldenCross from "../assets/images/golden_cross_emerald.jpg";
-import goldenMonstrance from "../assets/images/golden_monstrance_jhs.jpg";
-import sacredHeart from "../assets/images/sacred_heart_jesus.jpg";
-import holyFamilyColor from "../assets/images/holy_family_color.jpg";
 import logo from "../assets/logo.png";
+
+const TEST_PRODUCT_PATTERN = /^test(\s+product)?$/i;
+
+const isValidCatalogProduct = (product) =>
+  Boolean(
+    product &&
+      product._id &&
+      typeof product.name === "string" &&
+      product.name.trim() &&
+      !TEST_PRODUCT_PATTERN.test(product.name.trim()) &&
+      typeof product.image === "string" &&
+      product.image.trim()
+  );
+
+const pickDistinctUpToFour = (primaryPool, secondaryPool, excludeIds = new Set()) => {
+  const picked = [];
+  const usedIds = new Set(excludeIds);
+
+  for (const list of [primaryPool, secondaryPool]) {
+    for (const item of list) {
+      if (picked.length >= 4) break;
+      const id = String(item._id);
+      if (!usedIds.has(id)) {
+        usedIds.add(id);
+        picked.push(item);
+      }
+    }
+    if (picked.length >= 4) break;
+  }
+
+  return picked;
+};
 
 const Home = () => {
   const navigate = useNavigate();
-  const { showAlert } = useContext(ModalContext);
-
-  const [newArrivals, setNewArrivals] = useState([]);
-  const [popularProducts, setPopularProducts] = useState([]);
-  const [newsletterEmail, setNewsletterEmail] = useState("");
+  const { products } = useCatalog();
   const [currentSlide, setCurrentSlide] = useState(0);
 
   // Touch swipe state for mobile cover carousel
   const [touchStart, setTouchStart] = useState(0);
   const [touchEnd, setTouchEnd] = useState(0);
 
-  // 🌟 Featured Cover Carousel Products (Exact items requested from user catalog)
+  // Featured cover carousel items
   const coverProducts = [
     {
       img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791439735/fu7etcqbwf0hjewkhowz.jpg",
-      name: "Our lady of Velankanni Statue 30'' inches",
+      name: "Our Lady of Velankanni Statue (30 Inches)",
       price: "7,500",
       mrp: "8,500",
       badge: "30 Inch Fibre Statue",
-      _id: "6ac73378d5e5999623b13798"
+      _id: "6ac73378d5e5999623b13798",
     },
     {
       img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791439845/fumps9plzpepjwh9vusk.jpg",
-      name: "Our lady of Velankanni Statue 24'' inches",
+      name: "Our Lady of Velankanni Statue (24 Inches)",
       price: "5,500",
       mrp: "6,200",
       badge: "24 Inch Radium Statue",
-      _id: "6ac733e6d5e5999623b1379d"
+      _id: "6ac733e6d5e5999623b1379d",
     },
     {
       img: "https://res.cloudinary.com/dontth6xt/image/upload/v1790836812/oect0gsmzmlehgysknz1.png",
-      name: "Holy Family 16'' inches",
+      name: "Holy Family Statue (16 Inches)",
       price: "2,400",
       mrp: "2,900",
       badge: "White Holy Family",
-      _id: "6abe004d4fa9600f854e9153"
+      _id: "6abe004d4fa9600f854e9153",
     },
     {
       img: "https://res.cloudinary.com/dontth6xt/image/upload/v1790836774/vlokcmeyjj3au3sgucwl.png",
-      name: "Sacred Heart of Jesus 12'' inches",
+      name: "Sacred Heart of Jesus Statue (12 Inches)",
       price: "1,200",
       mrp: "1,500",
       badge: "12 Inch Statue",
-      _id: "6abe00274fa9600f854e9145"
+      _id: "6abe00274fa9600f854e9145",
     },
     {
       img: "https://res.cloudinary.com/dontth6xt/image/upload/v1790842066/qiuaepy4kg8cqympd7n7.jpg",
-      name: "Navy blue glossy finish Chain Rosary",
+      name: "Navy Blue Glossy Finish Chain Rosary",
       price: "250",
       mrp: "350",
-      badge: "High Quality Rosary",
-      _id: "6abe14d3d5e5999623b13532"
+      badge: "Chain Rosary",
+      _id: "6abe14d3d5e5999623b13532",
     },
     {
       img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791272632/updljenhl9jtonnmel6x.jpg",
-      name: "Double side car stand(umbrella type)",
+      name: "Double-Side Car Stand (Umbrella Type)",
       price: "300",
       mrp: "380",
-      badge: "Umbrella Car Stand",
-      _id: "6ac4a6bdd5e5999623b136ec"
-    }
+      badge: "Car Stand",
+      _id: "6ac4a6bdd5e5999623b136ec",
+    },
   ];
 
-  // Fallbacks if backend contains no products
+  // Category-matched store fallbacks while catalog is loading or unavailable
   const mockNewArrivals = [
     {
-      img: holyFamilyWhite,
-      name: "Vaticano Collezione Holy Family (White & Gold)",
-      price: 2499,
-      _id: null
+      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1796188226/yjuu4s0bquideopyckno.jpg",
+      name: "Sleeping joseph statue",
+      price: 350,
+      _id: "6b0fa843def372d2254160c8",
     },
     {
-      img: goldenCross,
-      name: "Ornate Golden Altar Cross with Emerald Gem",
-      price: 1850,
-      _id: null
+      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1790836986/tjuqos0vbp05ilfcgi7d.jpg",
+      name: "crystal stone steel cross",
+      price: 350,
+      _id: "6abe00fb4fa9600f854e91b7",
     },
     {
-      img: goldenMonstrance,
-      name: "Gold Plated Eucharistic Monstrance (JHS)",
-      price: 3850,
-      _id: null
-    }
+      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791440372/l8f6yfnnyy6xfppfvfgt.jpg",
+      name: "St.Antony Metallic print photo (15 * 11 inches)",
+      price: 380,
+      _id: "6ac735f5d5e5999623b137b1",
+    },
+    {
+      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1796269959/sri-gayathri-products/tosz0mc1mmbxnxhf9unz.jpg",
+      name: "candle stand",
+      price: 900,
+      _id: "6b10e7885ebf097d012c911a",
+    },
   ];
 
   const mockPopular = [
     {
-      img: sacredHeart,
-      name: "Vaticano Collezione Sacred Heart of Jesus",
-      price: 2190,
-      _id: null
+      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791439939/mpbsnlol1uf78q6r7kun.jpg",
+      name: "Our lady of Velankanni Statue 8'' inches",
+      price: 750,
+      _id: "6ac73444d5e5999623b137a2",
     },
     {
-      img: holyFamilyColor,
-      name: "Vaticano Collezione Holy Family (Traditional)",
-      price: 2690,
-      _id: null
+      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791785815/qeob9hyphglc4mgar6l4.jpg",
+      name: "Green bead hand bracelet",
+      price: 40,
+      _id: "6acc7b59d5e5999623b13882",
     },
     {
-      img: goldenMonstrance,
-      name: "Gold Plated Eucharistic Monstrance (JHS)",
-      price: 3850,
-      _id: null
-    }
+      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791788942/xkzlc5yjkwdsps7jumsx.jpg",
+      name: "Metal cross keychain",
+      price: 80,
+      _id: "6acc879088cf46b88c4ac824",
+    },
+    {
+      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791440271/m5v2y5zsnxp5zhlx1inh.jpg",
+      name: "Holy family metallic print photo(15 * 11 inches)",
+      price: 380,
+      _id: "6ac73590d5e5999623b137ac",
+    },
   ];
 
+  const validCatalogProducts = useMemo(() => {
+    if (!Array.isArray(products) || products.length === 0) return [];
+    const seenIds = new Set();
+    const valid = [];
+    for (const item of products) {
+      if (!isValidCatalogProduct(item)) continue;
+      const id = String(item._id);
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
+      valid.push(item);
+    }
+    return valid;
+  }, [products]);
+
+  // All 6 categories preserve original /category-images/* assets intact; only Others uses an updated catalog photo.
   const categoriesList = [
     {
-      name: "Rosaries", icon: "✦", desc: "Premium thread, wood & chain rosaries",
-      img: "/category-images/rosary.jpg"
+      name: "Rosaries",
+      icon: "✦",
+      desc: "Thread, wood, 10 bead & chain rosaries",
+      img: "/category-images/rosary.jpg",
+      objectPosition: "50% 52%",
     },
     {
-      name: "Statues", icon: "✝", desc: "Beautiful ceramic, fibre & POP statues",
-      img: "/category-images/statues.webp"
+      name: "Statues",
+      icon: "✝",
+      desc: "Ceramic, fibre, PoP & radium statues",
+      img: "/category-images/statues.webp",
+      objectPosition: "50% 24%",
     },
     {
-      name: "Photos", icon: "◈", desc: "Framed wall photos & holy pictures",
-      img: "/category-images/photo.webp"
+      name: "Photos",
+      icon: "◈",
+      desc: "Framed wall photos & holy pictures",
+      img: "/category-images/photo.webp",
+      objectPosition: "50% 10%",
     },
     {
-      name: "Cross", icon: "✚", desc: "Altar standing and wall crucifixes",
-      img: "/category-images/cross.jpg"
+      name: "Cross",
+      icon: "✚",
+      desc: "Altar standing and wall crucifixes",
+      img: "/category-images/cross.jpg",
+      objectPosition: "50% 50%",
     },
     {
-      name: "Keychain", icon: "◉", desc: "Devotional keyrings & holy pendants",
-      img: "/category-images/keychain.webp"
+      name: "Keychain",
+      icon: "◉",
+      desc: "Devotional keychains & holy pendants",
+      img: "/category-images/keychain.webp",
+      objectPosition: "50% 50%",
     },
     {
-      name: "Others", icon: "◆", desc: "Car stands, candle stands & divine gifts",
-      img: "https://images.unsplash.com/photo-1512389098783-66b81f86e199?auto=format&fit=crop&w=600&q=80"
+      name: "Others",
+      icon: "◆",
+      desc: "Car stands, candle stands, prayer books & gifts",
+      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1796269959/sri-gayathri-products/tosz0mc1mmbxnxhf9unz.jpg",
+      objectPosition: "50% 50%",
     },
   ];
 
-  const testimonials = [
-    { name: "Maria D.", rating: 5, text: "The Vaticano Collezione Holy Family statue is breathtaking! The gold trim detail is immaculate." },
-    { name: "Joseph K.", rating: 5, text: "Purchased the golden monstrance for our chapel. High quality, safe packaging and fast delivery to Velankanni." },
-    { name: "Anish M.", rating: 5, text: "The emerald crystal altar cross is stunning under prayer lights. Highly recommend Sri Gayathri." }
-  ];
-
-  // Auto-advance cover slide every 4 seconds
+  // Auto-advance cover slide unless reduced motion is enabled
   useEffect(() => {
     if (coverProducts.length === 0) return;
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (prefersReducedMotion) return;
+
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % coverProducts.length);
-    }, 4000);
+    }, 5000);
     return () => clearInterval(timer);
   }, [coverProducts.length]);
 
-  useEffect(() => {
-    const fetchCatalog = async () => {
-      try {
-        const res = await API.get("/products");
-        const list = res.data || [];
+  const { newArrivals, popularProducts } = useMemo(() => {
+    if (validCatalogProducts.length === 0) {
+      return { newArrivals: [], popularProducts: [] };
+    }
 
-        if (list.length > 0) {
-          // Separate Statues vs Non-Statues
-          const statues = list.filter((p) => p.category === "Statues");
-          const nonStatues = list.filter((p) => p.category !== "Statues");
+    const statues = validCatalogProducts.filter((p) => p.category === "Statues");
+    const nonStatues = validCatalogProducts.filter((p) => p.category !== "Statues");
 
-          // Helper to select 6 statues + 2 others = 8 total items
-          const createSet = (statueList, otherList, isReverse = false) => {
-            const sList = isReverse ? [...statueList].reverse() : [...statueList];
-            const oList = isReverse ? [...otherList].reverse() : [...otherList];
+    const curatedNew = pickDistinctUpToFour(
+      [...statues.slice(0, 2), ...nonStatues.slice(0, 2)],
+      validCatalogProducts
+    );
+    const newArrivalIds = new Set(curatedNew.map((p) => String(p._id)));
 
-            const pickedStatues = sList.slice(0, 6);
-            const pickedOthers = oList.slice(0, 8 - pickedStatues.length);
-            return [...pickedStatues, ...pickedOthers];
-          };
+    const reversedCatalog = [...validCatalogProducts].reverse();
+    const reversedStatues = reversedCatalog.filter((p) => p.category === "Statues");
+    const reversedNonStatues = reversedCatalog.filter((p) => p.category !== "Statues");
 
-          // New Arrivals: 8 items (6 Statues + 2 Rosary/Others)
-          const newSet = createSet(statues, nonStatues, false);
-          setNewArrivals(newSet);
+    // Prefer non-overlapping items for Popular Devotional Items; only reuse when total catalog < 8
+    const nonOverlappingPopular = pickDistinctUpToFour(
+      [...reversedStatues.slice(0, 2), ...reversedNonStatues.slice(0, 2)],
+      reversedCatalog,
+      newArrivalIds
+    );
 
-          // Fast Selling Products: 8 items (6 Statues + 2 Rosary/Others)
-          const fastSet = createSet(statues, nonStatues, true);
-          setPopularProducts(fastSet);
-        }
-      } catch (err) {
-        console.error("Home page catalog load failure:", err);
-      }
+    const curatedPopular =
+      nonOverlappingPopular.length >= Math.min(4, validCatalogProducts.length)
+        ? nonOverlappingPopular
+        : pickDistinctUpToFour(nonOverlappingPopular, reversedCatalog);
+
+    return {
+      newArrivals: curatedNew,
+      popularProducts: curatedPopular,
     };
-
-    fetchCatalog();
-  }, []);
+  }, [validCatalogProducts]);
 
   const handleTouchStart = (e) => {
     setTouchStart(e.targetTouches[0].clientX);
@@ -210,72 +277,57 @@ const Home = () => {
   const handleTouchEnd = () => {
     if (!touchStart || !touchEnd) return;
     const distance = touchStart - touchEnd;
-    const isLeftSwipe = distance > 40;
-    const isRightSwipe = distance < -40;
-
-    if (isLeftSwipe) {
+    if (distance > 40) {
       setCurrentSlide((prev) => (prev + 1) % coverProducts.length);
-    }
-    if (isRightSwipe) {
+    } else if (distance < -40) {
       setCurrentSlide((prev) => (prev === 0 ? coverProducts.length - 1 : prev - 1));
     }
     setTouchStart(0);
     setTouchEnd(0);
   };
 
-  const handleSubscribe = (e) => {
-    e.preventDefault();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newsletterEmail)) {
-      showAlert({
-        title: "Invalid Email",
-        message: "Please enter a valid email address.",
-        type: "error"
-      });
-      return;
-    }
-    showAlert({
-      title: "Subscribed! 🎉",
-      message: "Thank you for subscribing to our newsletter! Enjoy 10% off your next purchase.",
-      type: "success"
-    });
-    setNewsletterEmail("");
-  };
-
-  const handleProductClick = (p) => {
-    if (p._id) {
-      navigate(`/product/${p._id}`);
-    } else {
-      navigate("/products");
-    }
-  };
+  const getProductRoute = (p) => (p?._id ? `/product/${p._id}` : "/products");
 
   const activeCover = coverProducts[currentSlide];
 
+  const handlePrevSlide = () => {
+    setCurrentSlide((prev) => (prev === 0 ? coverProducts.length - 1 : prev - 1));
+  };
+
+  const handleNextSlide = () => {
+    setCurrentSlide((prev) => (prev + 1) % coverProducts.length);
+  };
+
   return (
     <div className="home-container">
-      {/* FEATURED COVER SLIDER HERO SECTION WITH TOUCH SWIPE (NAME & PRICE ONLY) */}
+      {/* EDITORIAL BOUTIQUE HERO CARD */}
       <div className="cover-carousel-wrapper">
-        <div 
+        <div
           className="hero-section cover-carousel-slide"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          onClick={() => handleProductClick(activeCover)}
-          style={{ cursor: "pointer" }}
         >
-          <div className="hero-left-image cover-img-box">
+          <Link to={getProductRoute(activeCover)} className="hero-left-image cover-img-box">
             <img
-              src={activeCover.img}
+              src={getSafeImageSrc(activeCover.img)}
               alt={activeCover.name}
-              className="cover-product-img glow"
+              className="cover-product-img"
+              onError={handleImageFallback}
             />
-            <span className="cover-badge">{activeCover.badge}</span>
-          </div>
+          </Link>
 
           <div className="hero-right-text">
             <div className="hero-brand-tagline">
-              <img src={logo} alt="Logo" className="hero-mini-logo" />
-              <span>Sri Gayathri Religious</span>
+              <img src={logo} alt={`${STORE_NAME} logo`} className="hero-mini-logo" />
+              <span>{STORE_NAME} · Velankanni</span>
+            </div>
+
+            <div className="hero-meta-row">
+              <span className="cover-badge">{activeCover.badge}</span>
+              <span className="hero-slide-counter">
+                0{currentSlide + 1} / 0{coverProducts.length}
+              </span>
             </div>
 
             <h1 className="cover-title">{activeCover.name}</h1>
@@ -286,122 +338,179 @@ const Home = () => {
             </div>
 
             <div className="cover-action-group">
-              <button 
+              <button
+                type="button"
                 className="hero-shop-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleProductClick(activeCover);
-                }}
+                onClick={() => navigate(getProductRoute(activeCover))}
               >
-                View Product ➔
+                View Product →
               </button>
+              <Link to="/products" className="hero-browse-link">
+                Browse Catalog
+              </Link>
             </div>
           </div>
         </div>
 
-        {/* CAROUSEL INDICATOR DOTS */}
+        {/* CAROUSEL NAVIGATION CONTROLS */}
         <div className="carousel-dots-container">
-          {coverProducts.map((_, idx) => (
-            <button
-              key={idx}
-              className={`carousel-dot ${currentSlide === idx ? "active" : ""}`}
-              onClick={() => setCurrentSlide(idx)}
-              aria-label={`Slide ${idx + 1}`}
-            />
-          ))}
+          <button
+            type="button"
+            className="hero-nav-arrow"
+            onClick={handlePrevSlide}
+            aria-label="Previous featured item"
+          >
+            ‹
+          </button>
+          <div className="carousel-dots-group">
+            {coverProducts.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                className={`carousel-dot ${currentSlide === idx ? "active" : ""}`}
+                onClick={() => setCurrentSlide(idx)}
+                aria-label={`Slide ${idx + 1}`}
+                aria-pressed={currentSlide === idx}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            className="hero-nav-arrow"
+            onClick={handleNextSlide}
+            aria-label="Next featured item"
+          >
+            ›
+          </button>
         </div>
       </div>
 
-      {/* SHOP BY CATEGORY (2 COLUMNS ON MOBILE) */}
-      <section className="section">
-        <h2 className="section-title">Shop By Category</h2>
+      {/* SHOP BY CATEGORY */}
+      <section className="section" aria-labelledby="home-categories-heading">
+        <h2 id="home-categories-heading" className="section-title">
+          Shop By Category
+        </h2>
         <div className="category-grid">
           {categoriesList.map((cat, i) => (
-            <div
+            <Link
+              to={`/products?category=${encodeURIComponent(cat.name)}`}
               className="category-card"
               key={i}
-              onClick={() => navigate(`/products?category=${cat.name}`)}
             >
-              <div className="category-bg-img" style={{ backgroundImage: `url(${cat.img})` }} />
+              <div className="category-thumb-frame">
+                <img
+                  src={cat.img}
+                  alt={cat.name}
+                  className="category-thumb-img"
+                  style={cat.objectPosition ? { objectPosition: cat.objectPosition } : undefined}
+                  loading="lazy"
+                  onError={handleImageFallback}
+                />
+              </div>
               <div className="category-card-content">
-                <div className="category-icon">{cat.icon}</div>
                 <h3>{cat.name}</h3>
                 <p>{cat.desc}</p>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       </section>
 
-      {/* NEW ARRIVALS (2 COLUMNS ON MOBILE) */}
-      <section className="section">
-        <h2 className="section-title">New Arrivals</h2>
+      {/* NEW ARRIVALS */}
+      <section className="section" aria-labelledby="home-new-arrivals-heading">
+        <h2 id="home-new-arrivals-heading" className="section-title">
+          New Arrivals
+        </h2>
         <div className="product-grid">
           {(newArrivals.length > 0 ? newArrivals : mockNewArrivals).map((p, i) => (
-            <div className="product-card" key={i} onClick={() => handleProductClick(p)}>
-              <img src={p.image || p.img} alt={p.name} />
-              <h3>{p.name}</h3>
+            <article className="product-card" key={p._id || i}>
+              <Link to={getProductRoute(p)} className="home-product-link">
+                <div className="home-product-img-frame">
+                  <img
+                    src={getSafeImageSrc(p.image || p.img)}
+                    alt={p.name}
+                    loading="lazy"
+                    onError={handleImageFallback}
+                  />
+                </div>
+                <h3>{p.name}</h3>
+              </Link>
               {p.price && <p className="home-product-price">₹{p.price}</p>}
-              <button className="shop-btn">Shop Now</button>
-            </div>
+              <button
+                type="button"
+                className="shop-btn"
+                onClick={() => navigate(getProductRoute(p))}
+              >
+                Shop Now
+              </button>
+            </article>
           ))}
         </div>
       </section>
 
-      {/* FAST SELLING PRODUCTS (2 COLUMNS ON MOBILE) */}
-      <section className="section">
-        <h2 className="section-title">Fast Selling Products</h2>
+      {/* FEATURED SELECTION (DISTINCT SECONDARY CREAM SURFACE) */}
+      <section className="section section-secondary-band" aria-labelledby="home-popular-heading">
+        <h2 id="home-popular-heading" className="section-title">
+          Popular Devotional Items
+        </h2>
         <div className="product-grid">
           {(popularProducts.length > 0 ? popularProducts : mockPopular).map((p, i) => (
-            <div className="product-card" key={i} onClick={() => handleProductClick(p)}>
-              <img src={p.image || p.img} alt={p.name} />
-              <h3>{p.name}</h3>
+            <article className="product-card" key={p._id || i}>
+              <Link to={getProductRoute(p)} className="home-product-link">
+                <div className="home-product-img-frame">
+                  <img
+                    src={getSafeImageSrc(p.image || p.img)}
+                    alt={p.name}
+                    loading="lazy"
+                    onError={handleImageFallback}
+                  />
+                </div>
+                <h3>{p.name}</h3>
+              </Link>
               {p.price && <p className="home-product-price">₹{p.price}</p>}
-              <button className="shop-btn">Shop Now</button>
-            </div>
+              <button
+                type="button"
+                className="shop-btn"
+                onClick={() => navigate(getProductRoute(p))}
+              >
+                Shop Now
+              </button>
+            </article>
           ))}
         </div>
       </section>
 
-      {/* DISCOUNT PRODUCTS */}
+      {/* STORE CATALOG CTA */}
       <section className="offer-section">
-        <h2 className="section-title gold-text">Special Discounts</h2>
-        <p className="offer-text">10% OFF on all Candle Stands this month</p>
-        <p className="offer-text">Free Delivery on orders above &#8377;499</p>
+        <h2 className="section-title gold-text">Explore Our Complete Catalog</h2>
+        <p className="offer-text">
+          Discover statues, rosaries, crosses, framed photos, and devotional gifts from Velankanni.
+        </p>
         <Link to="/products" className="discount-shop-btn">
-          View Discount Items
+          Browse All Products
         </Link>
       </section>
 
-      {/* CUSTOMER TESTIMONIALS */}
-      <section className="section testimonials-section">
-        <h2 className="section-title text-center">Customer Testimonials</h2>
-        <div className="testimonials-grid">
-          {testimonials.map((t, i) => (
-            <div className="testimonial-card" key={i}>
-              <div className="stars">{"★".repeat(t.rating)}{"☆".repeat(5 - t.rating)}</div>
-              <p className="testimonial-text">"{t.text}"</p>
-              <h4 className="testimonial-author">- {t.name}</h4>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* NEWSLETTER SUBSCRIBE */}
+      {/* BULK & DIRECT INQUIRY CALLOUT */}
       <section className="newsletter-section">
         <div className="newsletter-box">
-          <h3>Subscribe to our Newsletter</h3>
-          <p>Get instant updates on new arrivals, local events, and exclusive discount codes!</p>
-          <form onSubmit={handleSubscribe} className="newsletter-form">
-            <input
-              type="email"
-              placeholder="Enter your email address"
-              value={newsletterEmail}
-              onChange={(e) => setNewsletterEmail(e.target.value)}
-              required
-            />
-            <button type="submit" className="subscribe-btn">Subscribe</button>
-          </form>
+          <h3>Parish, Wholesale &amp; Event Inquiries</h3>
+          <p>
+            Looking for bulk orders for church feasts, sacraments, or gift packs? Reach us directly for current stock and assistance.
+          </p>
+          <div className="inquiry-cta-row">
+            <a
+              href="https://wa.me/919842004217?text=Hi!%20I%20would%20like%20to%20inquire%20about%20bulk%20orders."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="subscribe-btn"
+            >
+              Message on WhatsApp
+            </a>
+            <Link to="/contact" className="inquiry-secondary-btn">
+              Contact Form
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -409,20 +518,30 @@ const Home = () => {
       <section className="business-section">
         <h2 className="section-title">About Our Store</h2>
         <p>
-          Sri Gayathri Fancy & Religious is located in
-          <span className="gold-text"> Velankanni, Nagapattinam, Tamil Nadu</span>. We specialize in
-          premium religious items including:
+          {STORE_NAME} is located in
+          <span className="gold-text"> Velankanni, Nagapattinam, Tamil Nadu</span>. We offer a wide collection of
+          Catholic religious items including:
         </p>
 
         <ul className="business-list">
-          <li>✔ Ceramic, Fibre & PoP Statues</li>
-          <li>✔ Rosaries & Holy Chains</li>
-          <li>✔ Framed Photos & Wall Hangings</li>
-          <li>✔ Candle Stands, Crosses & Lamps</li>
-          <li>✔ Christian Religious Accessories</li>
+          <li>
+            <SparkleCrossIcon size={15} className="business-check-icon" /> Ceramic, Fibre &amp; PoP Statues
+          </li>
+          <li>
+            <SparkleCrossIcon size={15} className="business-check-icon" /> Rosaries &amp; Holy Chains
+          </li>
+          <li>
+            <SparkleCrossIcon size={15} className="business-check-icon" /> Framed Photos &amp; Wall Hangings
+          </li>
+          <li>
+            <SparkleCrossIcon size={15} className="business-check-icon" /> Candle Stands, Crosses &amp; Car Stands
+          </li>
+          <li>
+            <SparkleCrossIcon size={15} className="business-check-icon" /> Devotional Gifts &amp; Prayer Books
+          </li>
         </ul>
 
-        <p className="business-note">Bulk orders available for churches, shops & events.</p>
+        <p className="business-note">Bulk orders available for churches, shops, and parish events.</p>
 
         <div className="contact-buttons">
           <a

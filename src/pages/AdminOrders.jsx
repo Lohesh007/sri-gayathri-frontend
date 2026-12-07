@@ -3,6 +3,7 @@ import API from "../api";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import { useNavigate } from "react-router-dom";
+import { getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
 import "../styles/admin-orders.css";
 
 export default function AdminOrders() {
@@ -98,7 +99,11 @@ export default function AdminOrders() {
     const committed = entries
       .filter((r) => ["pending", "processing", "processed"].includes(r.status))
       .reduce((sum, r) => sum + Number(r.amount || 0), 0);
-    return Math.max(0, Number((Number(order?.totalAmount || 0) - committed).toFixed(2)));
+    const maxRefundable =
+      Number.isFinite(Number(order?.capturedAmountPaise)) && Number(order.capturedAmountPaise) > 0
+        ? Number((Number(order.capturedAmountPaise) / 100).toFixed(2))
+        : Number(order?.totalAmount || 0);
+    return Math.max(0, Number((maxRefundable - committed).toFixed(2)));
   };
 
   const openRefundModal = (order) => {
@@ -239,10 +244,14 @@ export default function AdminOrders() {
   return (
     <div className="admin-orders-page">
       <div className="admin-orders-header">
-        <h2>Admin — Orders Dashboard</h2>
+        <h1>Admin — Orders Dashboard</h1>
 
         <div className="admin-controls">
-          <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by order status">
+          <select
+            aria-label="Filter orders by status"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
             <option>All</option>
             <option>Pending</option>
             <option>Processing</option>
@@ -263,12 +272,13 @@ export default function AdminOrders() {
           </select>
 
           <input
+            aria-label="Search orders by ID, customer name, mobile, or refund ID"
             placeholder="Search by ID, name, mobile, or refund ID"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
 
-          <button className="refresh-btn" onClick={fetchOrders}>
+          <button type="button" className="refresh-btn" onClick={fetchOrders}>
             Refresh
           </button>
         </div>
@@ -313,6 +323,7 @@ export default function AdminOrders() {
                 const canIssueRefund =
                   Boolean(o.razorpayPaymentId) &&
                   o.status !== "PendingPayment" &&
+                  o.status !== "ProcessingPayment" &&
                   remainingRefundable > 0 &&
                   !hasAttempt &&
                   !["pending", "processing"].includes(o.refundStatus);
@@ -328,6 +339,10 @@ export default function AdminOrders() {
                     <b>{o.customerName}</b>
                     <div className="small">{o.mobile}</div>
                     <div className="small">{o.address}</div>
+                    {o.pincode && <div className="small">PIN: {o.pincode}</div>}
+                    {o.deliveryEstimate?.label && (
+                      <div className="small">Est. Delivery: {o.deliveryEstimate.label}</div>
+                    )}
                     {o.deliveryInstructions && (
                       <div className="admin-order-instruction-box">
                         <i>"{o.deliveryInstructions}"</i>
@@ -335,12 +350,25 @@ export default function AdminOrders() {
                     )}
                   </td>
 
-                  <td>₹{o.totalAmount}</td>
+                  <td>
+                    <b>₹{o.totalAmount}</b>
+                    {typeof o.subtotal === "number" && (
+                      <div className="small">
+                        Subtotal: ₹{o.subtotal}
+                        <br />
+                        Shipping: {Number(o.shippingCharge || 0) === 0 ? "Free" : `₹${o.shippingCharge}`}
+                      </div>
+                    )}
+                  </td>
 
                   <td className="items-cell">
                     {o.items.slice(0, 3).map((it) => (
                       <div className="item-row" key={it._id}>
-                        <img src={it.image} alt={it.name} />
+                        <img
+                          src={getSafeImageSrc(it.image)}
+                          alt={it.name}
+                          onError={handleImageFallback}
+                        />
                         <span>{it.name} x{it.quantity}</span>
                       </div>
                     ))}
@@ -412,6 +440,7 @@ export default function AdminOrders() {
 
                   <td className="admin-actions-cell">
                     <select
+                      aria-label={`Update status for order ${o._id.slice(-6)}`}
                       value={o.status}
                       disabled={savingId === o._id || o.status === "Cancelled" || o.status === "Delivered"}
                       onChange={(e) => handleStatusChange(o._id, e.target.value, o.status)}

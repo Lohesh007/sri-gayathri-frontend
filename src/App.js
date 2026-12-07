@@ -25,21 +25,20 @@ import RefundPolicy from "./pages/RefundPolicy";
 import ShippingPolicy from "./pages/ShippingPolicy";
 import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/ProtectedRoute";
-
-import { ToastContainer } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
+import { CatalogProvider } from "./context/CatalogContext";
 
 /**
  * Core application layout and route configuration.
  */
 export function AppContent() {
   return (
-    <>
+    <CatalogProvider>
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
       <Navbar />
-      <ToastContainer position="top-center" />
 
-      {/* ⭐ This wrapper forces the footer to the bottom */}
-      <div className="page-content">
+      <main id="main-content" className="page-content">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/products" element={<Products />} />
@@ -63,10 +62,10 @@ export function AppContent() {
           <Route path="/admin/orders" element={<ProtectedRoute adminOnly={true}><AdminOrders /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
-      </div>
+      </main>
 
       <Footer />
-    </>
+    </CatalogProvider>
   );
 }
 
