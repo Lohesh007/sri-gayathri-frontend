@@ -25,26 +25,25 @@
   border: 1px solid var(--color-border-subtle);
   border-top: 3px solid var(--color-brand-gold);
   border-radius: var(--radius-lg);
-  padding: 28px 32px;
+  padding: 20px 26px;
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
   align-items: center;
-  gap: 36px;
+  gap: 28px;
   box-shadow: var(--shadow-sm);
 }
 
 .hero-left-image,
 .cover-img-box {
   width: 100%;
-  background: var(--color-surface-secondary);
+  background: var(--color-surface-page);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
-  padding: 20px;
+  padding: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 4 / 3;
-  max-height: 360px;
+  height: clamp(320px, 34vw, 400px);
   overflow: hidden;
   text-decoration: none;
 }
@@ -53,6 +52,8 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+  object-position: center;
+  display: block;
   transition: transform 0.25s ease;
 }
 
@@ -313,16 +314,21 @@
 
 .category-thumb-frame {
   width: 100%;
-  height: 126px;
-  background: var(--color-surface-secondary);
+  height: 156px;
+  padding: 8px;
+  background: var(--color-surface-page);
   border-bottom: 1px solid var(--color-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
 }
 
 .category-thumb-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
   display: block;
 }
 
@@ -350,15 +356,22 @@
 /* ======================================================
    PRODUCT GRIDS & CARDS
    ====================================================== */
-.product-grid {
+.home-container .product-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
 }
 
-@media (max-width: 1024px) {
-  .product-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+@media (max-width: 1100px) {
+  .home-container .product-grid {
+    gap: 14px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .home-container .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
   }
 }
 
@@ -673,15 +686,16 @@
 @media (max-width: 820px) {
   .hero-section {
     grid-template-columns: 1fr;
-    gap: 18px;
-    padding: 18px 16px 20px;
+    gap: 16px;
+    padding: 16px 16px 18px;
   }
 
   .hero-left-image,
   .cover-img-box {
-    max-height: 210px;
-    aspect-ratio: 16 / 10;
-    padding: 12px;
+    height: 280px;
+    max-height: none;
+    aspect-ratio: auto;
+    padding: 6px;
   }
 
   .hero-brand-tagline {
@@ -731,11 +745,11 @@
     margin-bottom: 14px;
   }
 
-  /* Tight mobile hero ensures image + heading + price + CTA fit cleanly on first screen */
+  /* Tall mobile hero keeps product image large and centered without excess padding */
   .hero-left-image,
   .cover-img-box {
-    max-height: 180px;
-    padding: 10px;
+    height: 245px;
+    padding: 4px;
   }
 
   .cover-action-group {
@@ -749,14 +763,15 @@
   }
 
   /* Crisp 2-Column Mobile Grid for Categories & Products */
-  .category-grid,
-  .product-grid {
+  .home-container .category-grid,
+  .home-container .product-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 10px !important;
   }
 
   .category-thumb-frame {
-    height: 88px;
+    height: 118px;
+    padding: 6px;
   }
 
   .category-card-content {
@@ -812,5 +827,13 @@
   .contact-btn {
     width: 100%;
     justify-content: center;
+  }
+}
+
+@media (max-width: 380px) {
+  .hero-left-image,
+  .cover-img-box {
+    height: 220px;
+    padding: 4px;
   }
 }

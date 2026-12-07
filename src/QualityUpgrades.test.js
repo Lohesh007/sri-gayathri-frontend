@@ -1,6 +1,6 @@
 import React from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import API from "./api";
 import { AuthContext } from "./context/AuthContext";
@@ -244,4 +244,171 @@ test("Products displays recoverable error state without infinite retries when ca
 
   fireEvent.click(screen.getByRole("button", { name: /Retry Loading/i }));
   expect(await screen.findByText("Olive Rosary")).toBeInTheDocument();
+});
+
+test("Home shows 4 distinct items per showcase section and avoids generic category stock photos on fallback", async () => {
+  API.get.mockResolvedValue({ data: [] });
+
+  renderWithAppProviders(<Home />);
+  const newArrivalsSection = await screen.findByRole("region", { name: /New Arrivals/i });
+  const popularSection = screen.getByRole("region", { name: /Popular Devotional Items/i });
+  const categorySection = screen.getByRole("region", { name: /Shop By Category/i });
+
+  const newTitles = within(newArrivalsSection)
+    .getAllByRole("heading", { level: 3 })
+    .map((h) => h.textContent);
+  const popularTitles = within(popularSection)
+    .getAllByRole("heading", { level: 3 })
+    .map((h) => h.textContent);
+
+  expect(newTitles).toHaveLength(4);
+  expect(popularTitles).toHaveLength(4);
+  expect(new Set([...newTitles, ...popularTitles]).size).toBe(8);
+
+  const categorySrcs = within(categorySection)
+    .getAllByRole("img")
+    .map((img) => img.getAttribute("src") || "");
+  expect(categorySrcs).toHaveLength(6);
+  categorySrcs.forEach((src) => {
+    expect(src).not.toContain("/category-images/rosary.jpg");
+    expect(src).not.toContain("/category-images/statues.webp");
+    expect(src).not.toContain("/category-images/cross.jpg");
+  });
+});
+
+test("Home picks 4 non-overlapping live products per section, skips test products, and matches category imagery", async () => {
+  API.get.mockResolvedValue({
+    data: [
+      {
+        _id: "test-1",
+        name: "test product",
+        category: "Others",
+        price: 2,
+        image: "https://example.com/test-product.jpg",
+      },
+      {
+        _id: "others-1",
+        name: "Brass Candle Stand",
+        category: "Others",
+        price: 900,
+        image: "https://example.com/candle-stand.jpg",
+      },
+      {
+        _id: "statue-1",
+        name: "Sleeping Joseph Statue",
+        category: "Statues",
+        price: 350,
+        image: "https://example.com/statue-1.jpg",
+      },
+      {
+        _id: "statue-2",
+        name: "Velankanni Statue 8 Inch",
+        category: "Statues",
+        price: 750,
+        image: "https://example.com/statue-2.jpg",
+      },
+      {
+        _id: "statue-3",
+        name: "Sacred Heart Statue 12 Inch",
+        category: "Statues",
+        price: 1200,
+        image: "https://example.com/statue-3.jpg",
+      },
+      {
+        _id: "statue-4",
+        name: "Infant Jesus Statue",
+        category: "Statues",
+        price: 650,
+        image: "https://example.com/statue-4.jpg",
+      },
+      {
+        _id: "rosary-1",
+        name: "Pearl Bead Rosary",
+        category: "Rosaries",
+        price: 180,
+        image: "https://example.com/rosary-1.jpg",
+      },
+      {
+        _id: "cross-1",
+        name: "Crystal Steel Cross",
+        category: "Cross",
+        price: 350,
+        image: "https://example.com/cross-1.jpg",
+      },
+      {
+        _id: "photo-carstand",
+        name: "Double Side Car Stand",
+        category: "Photos",
+        price: 290,
+        image: "https://example.com/wrong-car-stand.jpg",
+      },
+      {
+        _id: "photo-real",
+        name: "St. Antony Metallic Print Photo",
+        category: "Photos",
+        price: 380,
+        image: "https://example.com/real-photo.jpg",
+      },
+      {
+        _id: "keychain-1",
+        name: "Metal Cross Keychain",
+        category: "Keychain",
+        price: 80,
+        image: "https://example.com/keychain-1.jpg",
+      },
+    ],
+  });
+
+  renderWithAppProviders(<Home />);
+  expect(await screen.findByText("Sleeping Joseph Statue")).toBeInTheDocument();
+  expect(screen.queryByText("test product")).not.toBeInTheDocument();
+
+  const newArrivalsSection = screen.getByRole("region", { name: /New Arrivals/i });
+  const popularSection = screen.getByRole("region", { name: /Popular Devotional Items/i });
+  const categorySection = screen.getByRole("region", { name: /Shop By Category/i });
+
+  const newCards = within(newArrivalsSection).getAllByRole("article");
+  const popularCards = within(popularSection).getAllByRole("article");
+  expect(newCards).toHaveLength(4);
+  expect(popularCards).toHaveLength(4);
+
+  const newNames = newCards.map((c) => within(c).getByRole("heading", { level: 3 }).textContent);
+  const popularNames = popularCards.map((c) => within(c).getByRole("heading", { level: 3 }).textContent);
+  expect(new Set([...newNames, ...popularNames]).size).toBe(8);
+
+  const photosImg = within(categorySection).getByAltText("Photos");
+  const othersImg = within(categorySection).getByAltText("Others");
+  expect(photosImg).toHaveAttribute("src", "https://example.com/real-photo.jpg");
+  expect(othersImg).toHaveAttribute("src", "https://example.com/candle-stand.jpg");
+});
+
+test("Home renders fewer than 4 catalog products without duplicating items", async () => {
+  API.get.mockResolvedValue({
+    data: [
+      {
+        _id: "only-1",
+        name: "Crystal Steel Cross",
+        category: "Cross",
+        price: 350,
+        image: "https://example.com/cross.jpg",
+      },
+      {
+        _id: "only-2",
+        name: "Metal Cross Keychain",
+        category: "Keychain",
+        price: 80,
+        image: "https://example.com/keychain.jpg",
+      },
+    ],
+  });
+
+  renderWithAppProviders(<Home />);
+  const newArrivalsSection = await screen.findByRole("region", { name: /New Arrivals/i });
+  await within(newArrivalsSection).findByText("Crystal Steel Cross");
+
+  const newCards = within(newArrivalsSection).getAllByRole("article");
+  expect(newCards).toHaveLength(2);
+  expect(
+    new Set(newCards.map((c) => within(c).getByRole("heading", { level: 3 }).textContent)).size
+  ).toBe(2);
 });
