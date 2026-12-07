@@ -276,12 +276,10 @@ test("Home shows 4 distinct items per showcase section and retains suitable cate
   expect(within(categorySection).getByAltText("Rosaries")).toHaveAttribute("src", "/category-images/rosary.jpg");
   expect(within(categorySection).getByAltText("Statues")).toHaveAttribute("src", "/category-images/statues.webp");
   expect(within(categorySection).getByAltText("Photos")).toHaveAttribute("src", "/category-images/photo.webp");
+  expect(within(categorySection).getByAltText("Cross")).toHaveAttribute("src", "/category-images/cross.jpg");
   expect(within(categorySection).getByAltText("Keychain")).toHaveAttribute("src", "/category-images/keychain.webp");
 
-  const crossSrc = within(categorySection).getByAltText("Cross").getAttribute("src") || "";
   const othersSrc = within(categorySection).getByAltText("Others").getAttribute("src") || "";
-  expect(crossSrc).not.toContain("/category-images/cross.jpg");
-  expect(crossSrc).toContain("res.cloudinary.com");
   expect(othersSrc).toContain("res.cloudinary.com");
 });
 

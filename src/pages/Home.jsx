@@ -170,7 +170,7 @@ const Home = () => {
     return valid;
   }, [products]);
 
-  // Retain already-suitable category images; replace only unsuitable images (Cross sunset & Others statue/ornaments)
+  // Retain all 5 original category images (/category-images/*); keep real catalog candle stand for Others
   const categoriesList = [
     {
       name: "Rosaries",
@@ -194,7 +194,7 @@ const Home = () => {
       name: "Cross",
       icon: "✚",
       desc: "Altar standing and wall crucifixes",
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1790836986/tjuqos0vbp05ilfcgi7d.jpg",
+      img: "/category-images/cross.jpg",
     },
     {
       name: "Keychain",
