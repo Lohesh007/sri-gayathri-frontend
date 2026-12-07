@@ -170,43 +170,50 @@ const Home = () => {
     return valid;
   }, [products]);
 
-  // Retain all 5 original category images (/category-images/*); keep real catalog candle stand for Others
+  // All 6 categories use 4:3 object-fit: cover frames with tailored focal positions
+  // preserving original /category-images/* assets intact (keychain-cover.webp avoids cutting off the pendant).
   const categoriesList = [
     {
       name: "Rosaries",
       icon: "✦",
       desc: "Thread, wood, 10 bead & chain rosaries",
       img: "/category-images/rosary.jpg",
+      objectPosition: "50% 52%",
     },
     {
       name: "Statues",
       icon: "✝",
       desc: "Ceramic, fibre, PoP & radium statues",
       img: "/category-images/statues.webp",
+      objectPosition: "50% 24%",
     },
     {
       name: "Photos",
       icon: "◈",
       desc: "Framed wall photos & holy pictures",
       img: "/category-images/photo.webp",
+      objectPosition: "50% 10%",
     },
     {
       name: "Cross",
       icon: "✚",
       desc: "Altar standing and wall crucifixes",
       img: "/category-images/cross.jpg",
+      objectPosition: "50% 50%",
     },
     {
       name: "Keychain",
       icon: "◉",
       desc: "Devotional keychains & holy pendants",
-      img: "/category-images/keychain.webp",
+      img: "/category-thumbs/keychain-cover.webp",
+      objectPosition: "50% 50%",
     },
     {
       name: "Others",
       icon: "◆",
       desc: "Car stands, candle stands, prayer books & gifts",
       img: "https://res.cloudinary.com/dontth6xt/image/upload/v1796269959/sri-gayathri-products/tosz0mc1mmbxnxhf9unz.jpg",
+      objectPosition: "50% 50%",
     },
   ];
 
@@ -396,6 +403,7 @@ const Home = () => {
                   src={cat.img}
                   alt={cat.name}
                   className="category-thumb-img"
+                  style={cat.objectPosition ? { objectPosition: cat.objectPosition } : undefined}
                   loading="lazy"
                   onError={handleImageFallback}
                 />

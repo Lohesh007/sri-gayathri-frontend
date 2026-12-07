@@ -277,7 +277,7 @@ test("Home shows 4 distinct items per showcase section and retains suitable cate
   expect(within(categorySection).getByAltText("Statues")).toHaveAttribute("src", "/category-images/statues.webp");
   expect(within(categorySection).getByAltText("Photos")).toHaveAttribute("src", "/category-images/photo.webp");
   expect(within(categorySection).getByAltText("Cross")).toHaveAttribute("src", "/category-images/cross.jpg");
-  expect(within(categorySection).getByAltText("Keychain")).toHaveAttribute("src", "/category-images/keychain.webp");
+  expect(within(categorySection).getByAltText("Keychain")).toHaveAttribute("src", "/category-thumbs/keychain-cover.webp");
 
   const othersSrc = within(categorySection).getByAltText("Others").getAttribute("src") || "";
   expect(othersSrc).toContain("res.cloudinary.com");
