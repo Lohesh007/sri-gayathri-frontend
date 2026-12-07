@@ -67,13 +67,13 @@ const Orders = () => {
       confirmText: "Yes, Cancel Order",
       onConfirm: async () => {
         try {
-          await API.put(`/orders/cancel/${id}`);
+          const res = await API.put(`/orders/cancel/${id}`);
           showAlert({
             title: "Success",
             message: "Order cancelled successfully!",
             type: "success"
           });
-          setOrders(orders.map(o => o._id === id ? { ...o, status: "Cancelled" } : o));
+          setOrders(orders.map(o => o._id === id ? (res?.data?.order || { ...o, status: "Cancelled" }) : o));
         } catch (err) {
           console.error(err);
           showAlert({
@@ -241,6 +241,92 @@ const Orders = () => {
     );
   };
 
+  const formatRefundDate = (dateValue) => {
+    if (!dateValue) return null;
+    const d = new Date(dateValue);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  const renderRefundSection = (order) => {
+    const refundStatus = order.refundStatus;
+    if (!refundStatus || refundStatus === "none") return null;
+
+    const amount = Number(order.refundAmount || 0);
+    const isPartial = amount > 0 && amount < Number(order.totalAmount || 0);
+    const shortOrderId = String(order._id || "").slice(-6);
+
+    const statusConfig = {
+      pending: {
+        badgeClass: "refund-pending",
+        label: "Refund Initiated",
+        description: `Your refund of ₹${amount}${isPartial ? ` (partial refund for ₹${order.totalAmount} order)` : ""} has been initiated with Razorpay. Typical bank processing takes 5–7 business days.`,
+        dateLabel: "Initiated On",
+        dateValue: formatRefundDate(order.refundInitiatedAt),
+      },
+      processing: {
+        badgeClass: "refund-processing",
+        label: "Refund Processing",
+        description: `Your refund of ₹${amount}${isPartial ? ` (partial refund for ₹${order.totalAmount} order)` : ""} is currently processing with Razorpay. Expected timeline is 5–7 business days (bank processing times may vary).`,
+        dateLabel: "Initiated On",
+        dateValue: formatRefundDate(order.refundInitiatedAt),
+      },
+      processed: {
+        badgeClass: "refund-processed",
+        label: isPartial ? "Partial Refund Completed" : "Refund Completed",
+        description: `Your refund of ₹${amount}${isPartial ? ` (partial refund for ₹${order.totalAmount} order)` : ""} has been processed by Razorpay. Your bank may take additional time to credit your original payment method.`,
+        dateLabel: "Processed On",
+        dateValue: formatRefundDate(order.refundProcessedAt || order.refundInitiatedAt),
+      },
+      failed: {
+        badgeClass: "refund-failed",
+        label: "Refund Failed",
+        description: `We could not complete your refund automatically. Our team has been alerted for manual assistance—please contact support on WhatsApp (+91 98420 04217) or loheshwaran311@gmail.com with Order #${shortOrderId}.`,
+        dateLabel: "Updated On",
+        dateValue: formatRefundDate(order.refundFailedAt || order.refundInitiatedAt),
+      },
+    };
+
+    const meta = statusConfig[refundStatus] || statusConfig.processing;
+    const refundEntries = Array.isArray(order.refunds) ? order.refunds : [];
+
+    return (
+      <div className={`refund-status-box ${meta.badgeClass}`}>
+        <div className="refund-status-header">
+          <span className="refund-status-title">{meta.label}</span>
+          {refundStatus !== "failed" && amount > 0 && (
+            <span className="refund-amount-pill">₹{amount}</span>
+          )}
+        </div>
+        <p className="refund-status-message">{meta.description}</p>
+        <div className="refund-status-meta">
+          {order.refundId && (
+            <span><b>Refund ID:</b> {order.refundId}</span>
+          )}
+          {meta.dateValue && (
+            <span><b>{meta.dateLabel}:</b> {meta.dateValue}</span>
+          )}
+        </div>
+        {refundEntries.length > 1 && (
+          <div className="refund-history-list">
+            {refundEntries.map((entry) => (
+              <div className="refund-history-item" key={entry.refundId}>
+                <span>{entry.refundId}</span>
+                <span>₹{entry.amount} — {entry.status}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="orders-container">
       <h1 className="orders-title">
@@ -275,6 +361,9 @@ const Orders = () => {
 
             {/* Visual Tracking Timeline */}
             {renderTimeline(order.status)}
+
+            {/* Refund Lifecycle Details (kept distinct from cancellation status) */}
+            {renderRefundSection(order)}
 
             <div className="order-pricing-summary">
               {typeof order.subtotal === "number" && (

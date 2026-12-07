@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useContext, useCallback } from "react";
+import React, { useEffect, useState, useContext, useCallback, useRef } from "react";
 import API from "../api";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
@@ -10,12 +10,21 @@ export default function AdminOrders() {
   const { user, authLoaded } = useContext(AuthContext);
   const { showAlert, showConfirm } = useContext(ModalContext);
   const navigate = useNavigate();
+  const showAlertRef = useRef(showAlert);
+  showAlertRef.current = showAlert;
 
   const [orders, setOrders] = useState([]);
   const [filter, setFilter] = useState("All");
+  const [refundFilter, setRefundFilter] = useState("All");
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState(null);
+  const [refundTarget, setRefundTarget] = useState(null);
+  const [refundAmountInput, setRefundAmountInput] = useState("");
+  const [refundReasonInput, setRefundReasonInput] = useState("");
+  const [refundSubmitting, setRefundSubmitting] = useState(false);
+  const [reconcilingId, setReconcilingId] = useState(null);
+  const [retryingNotifId, setRetryingNotifId] = useState(null);
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -23,7 +32,7 @@ export default function AdminOrders() {
       const res = await API.get("/orders/all");
       setOrders(res.data || []);
     } catch (err) {
-      showAlert({
+      showAlertRef.current({
         title: "Load Error",
         message: "Failed to load orders.",
         type: "error"
@@ -32,14 +41,14 @@ export default function AdminOrders() {
     } finally {
       setLoading(false);
     }
-  }, [showAlert]);
+  }, []);
 
   // Redirect if NOT admin
   useEffect(() => {
     if (!authLoaded) return;
     if (!user) return navigate("/login");
     if (!user.isAdmin) {
-      showAlert({
+      showAlertRef.current({
         title: "Access Denied",
         message: "Access Denied — Admin Only",
         type: "error",
@@ -48,7 +57,7 @@ export default function AdminOrders() {
       return;
     }
     fetchOrders();
-  }, [authLoaded, user, navigate, showAlert, fetchOrders]);
+  }, [authLoaded, user, navigate, fetchOrders]);
 
   const updateStatus = async (orderId, status) => {
     try {
@@ -85,15 +94,150 @@ export default function AdminOrders() {
     });
   };
 
+  const getRemainingRefundable = (order) => {
+    const entries = Array.isArray(order?.refunds) ? order.refunds : [];
+    const committed = entries
+      .filter((r) => ["pending", "processing", "processed"].includes(r.status))
+      .reduce((sum, r) => sum + Number(r.amount || 0), 0);
+    const maxRefundable =
+      Number.isFinite(Number(order?.capturedAmountPaise)) && Number(order.capturedAmountPaise) > 0
+        ? Number((Number(order.capturedAmountPaise) / 100).toFixed(2))
+        : Number(order?.totalAmount || 0);
+    return Math.max(0, Number((maxRefundable - committed).toFixed(2)));
+  };
+
+  const openRefundModal = (order) => {
+    const remaining = getRemainingRefundable(order);
+    setRefundTarget(order);
+    setRefundAmountInput(String(remaining));
+    setRefundReasonInput(order.status === "Cancelled" ? "Customer cancelled order" : "");
+  };
+
+  const submitRefund = async (e) => {
+    e.preventDefault();
+    if (!refundTarget || refundSubmitting) return;
+
+    const remaining = getRemainingRefundable(refundTarget);
+    const parsedAmount = Number(refundAmountInput);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > remaining) {
+      showAlert({
+        title: "Invalid Refund Amount",
+        message: `Enter a refund amount between ₹1 and ₹${remaining}.`,
+        type: "error",
+      });
+      return;
+    }
+
+    try {
+      setRefundSubmitting(true);
+      const res = await API.post(`/payment/refund/${refundTarget._id}`, {
+        amount: Number(parsedAmount.toFixed(2)),
+        reason: refundReasonInput.trim(),
+      });
+
+      const updatedOrder = res.data?.order;
+      if (updatedOrder) {
+        setOrders((prev) => prev.map((o) => (o._id === refundTarget._id ? updatedOrder : o)));
+      } else {
+        await fetchOrders();
+      }
+      setRefundTarget(null);
+      showAlert({
+        title: "Refund Initiated",
+        message: res.data?.message || "Refund initiated successfully via Razorpay.",
+        type: "success",
+      });
+    } catch (err) {
+      const updatedOrder = err.response?.data?.order;
+      if (updatedOrder) {
+        setOrders((prev) => prev.map((o) => (o._id === refundTarget._id ? updatedOrder : o)));
+        setRefundTarget(null);
+      }
+      showAlert({
+        title: "Refund Error",
+        message: err.response?.data?.message || "Failed to initiate Razorpay refund.",
+        type: "error",
+      });
+    } finally {
+      setRefundSubmitting(false);
+    }
+  };
+
+  const reconcileOrderRefund = async (orderId) => {
+    try {
+      setReconcilingId(orderId);
+      const res = await API.post(`/payment/refund/${orderId}/reconcile`);
+      if (res.data?.order) {
+        setOrders((prev) => prev.map((o) => (o._id === orderId ? res.data.order : o)));
+      } else {
+        await fetchOrders();
+      }
+      showAlert({
+        title: "Reconciliation Complete",
+        message: res.data?.message || "Refund status synchronized with Razorpay.",
+        type: "success",
+      });
+    } catch (err) {
+      showAlert({
+        title: "Reconciliation Failed",
+        message: err.response?.data?.message || "Unable to reconcile refunds with Razorpay.",
+        type: "error",
+      });
+    } finally {
+      setReconcilingId(null);
+    }
+  };
+
+  const retryRefundNotification = async (orderId, refundId) => {
+    try {
+      setRetryingNotifId(orderId);
+      const res = await API.post(`/payment/refund/${orderId}/retry-notification`, { refundId });
+      if (res.data?.order) {
+        setOrders((prev) => prev.map((o) => (o._id === orderId ? res.data.order : o)));
+      }
+      showAlert({
+        title: "Notification Status",
+        message: res.data?.message || "Notification retry completed.",
+        type: "success",
+      });
+    } catch (err) {
+      showAlert({
+        title: "Notification Error",
+        message: err.response?.data?.message || "Failed to retry notification.",
+        type: "error",
+      });
+    } finally {
+      setRetryingNotifId(null);
+    }
+  };
+
+  const formatRefundDate = (dateValue) => {
+    if (!dateValue) return "—";
+    const d = new Date(dateValue);
+    if (Number.isNaN(d.getTime())) return "—";
+    return d.toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
   const filtered = orders.filter((o) => {
     if (filter !== "All" && o.status !== filter) return false;
+    if (refundFilter !== "All") {
+      const rStatus = o.refundStatus || "none";
+      if (rStatus !== refundFilter) return false;
+    }
     if (!query) return true;
 
     const q = query.toLowerCase();
     return (
       o._id.toLowerCase().includes(q) ||
       o.customerName?.toLowerCase().includes(q) ||
-      o.mobile?.includes(q)
+      o.mobile?.includes(q) ||
+      o.refundId?.toLowerCase().includes(q)
     );
   });
 
@@ -118,9 +262,18 @@ export default function AdminOrders() {
             <option>PaymentMismatch</option>
           </select>
 
+          <select value={refundFilter} onChange={(e) => setRefundFilter(e.target.value)} aria-label="Filter by refund status">
+            <option value="All">All Refunds</option>
+            <option value="none">No Refund</option>
+            <option value="pending">Refund Pending</option>
+            <option value="processing">Refund Processing</option>
+            <option value="processed">Refund Processed</option>
+            <option value="failed">Refund Failed</option>
+          </select>
+
           <input
-            aria-label="Search orders by ID, customer name, or mobile"
-            placeholder="Search by ID, name, or mobile"
+            aria-label="Search orders by ID, customer name, mobile, or refund ID"
+            placeholder="Search by ID, name, mobile, or refund ID"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -145,13 +298,37 @@ export default function AdminOrders() {
                 <th>Amount</th>
                 <th>Items</th>
                 <th>Status</th>
+                <th>Refund</th>
                 <th>Placed At</th>
                 <th>Actions</th>
               </tr>
             </thead>
 
             <tbody>
-              {filtered.map((o) => (
+              {filtered.map((o) => {
+                const remainingRefundable = getRemainingRefundable(o);
+                const hasAttempt = Boolean(o.activeRefundAttempt);
+                const hasRefund = (o.refundStatus && o.refundStatus !== "none") || hasAttempt;
+                const refundList = Array.isArray(o.refunds) ? o.refunds : [];
+                const latestRefund = refundList.length > 0 ? refundList[refundList.length - 1] : null;
+                const refundDate = o.refundProcessedAt || o.refundFailedAt || o.refundInitiatedAt || o.activeRefundAttempt?.startedAt;
+                const notifFailedStage =
+                  latestRefund?.notifications?.processed?.status === "failed"
+                    ? "Processed Email Failed"
+                    : latestRefund?.notifications?.initiated?.status === "failed"
+                      ? "Initiated Email Failed"
+                      : latestRefund?.notifications?.failedAdmin?.status === "failed"
+                        ? "Admin Alert Email Failed"
+                        : null;
+                const canIssueRefund =
+                  Boolean(o.razorpayPaymentId) &&
+                  o.status !== "PendingPayment" &&
+                  o.status !== "ProcessingPayment" &&
+                  remainingRefundable > 0 &&
+                  !hasAttempt &&
+                  !["pending", "processing"].includes(o.refundStatus);
+
+                return (
                 <tr key={o._id}>
                   <td>
                     <b>#{o._id.slice(-6)}</b>
@@ -206,9 +383,62 @@ export default function AdminOrders() {
                     </div>
                   </td>
 
+                  <td className="refund-cell">
+                    {hasRefund ? (
+                      <div className="admin-refund-summary">
+                        {o.refundStatus && o.refundStatus !== "none" && (
+                          <span className={`refund-badge ${o.refundStatus}`}>
+                            {o.refundStatus}
+                          </span>
+                        )}
+                        {o.refundId && (
+                          <div className="small"><b>ID:</b> {o.refundId}</div>
+                        )}
+                        <div className="small">
+                          <b>Refunded:</b> ₹{o.refundAmount || 0}
+                          {Number(o.refundAmount) > 0 && Number(o.refundAmount) < Number(o.totalAmount) ? " (Partial)" : ""}
+                        </div>
+                        {latestRefund?.status === "failed" && (
+                          <div className="small"><b>Failed Attempt:</b> ₹{latestRefund.amount}</div>
+                        )}
+                        {refundDate && (
+                          <div className="small"><b>Date:</b> {formatRefundDate(refundDate)}</div>
+                        )}
+                        {o.activeRefundAttempt && (
+                          <div className="refund-failure-alert">
+                            <b>{o.activeRefundAttempt.status === "uncertain" ? "Outcome Uncertain — Reconcile Required" : "Refund Attempt Active"}</b>
+                            <div>Attempt: {o.activeRefundAttempt.attemptId} (₹{o.activeRefundAttempt.amount})</div>
+                            {o.activeRefundAttempt.errorMessage && <div>{o.activeRefundAttempt.errorMessage}</div>}
+                          </div>
+                        )}
+                        {!o.activeRefundAttempt && (o.refundStatus === "failed" || o.refundNotificationNeedsAttention) && (
+                          <div className="refund-failure-alert">
+                            <b>Manual Attention Required</b>
+                            {o.refundFailureReason && <div>{o.refundFailureReason}</div>}
+                          </div>
+                        )}
+                        {notifFailedStage && (
+                          <div className="refund-email-warning">
+                            <span>{notifFailedStage}</span>
+                            <button
+                              type="button"
+                              className="retry-email-btn"
+                              disabled={retryingNotifId === o._id}
+                              onClick={() => retryRefundNotification(o._id, latestRefund.refundId)}
+                            >
+                              {retryingNotifId === o._id ? "Retrying..." : "Retry Email"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="small muted-refund">No refund</span>
+                    )}
+                  </td>
+
                   <td>{new Date(o.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
 
-                  <td>
+                  <td className="admin-actions-cell">
                     <select
                       aria-label={`Update status for order ${o._id.slice(-6)}`}
                       value={o.status}
@@ -228,11 +458,82 @@ export default function AdminOrders() {
                       )}
                       <option>Cancelled</option>
                     </select>
+
+                    {canIssueRefund && (
+                      <button
+                        type="button"
+                        className="issue-refund-btn"
+                        onClick={() => openRefundModal(o)}
+                      >
+                        Issue Refund
+                      </button>
+                    )}
+
+                    {hasAttempt && (
+                      <button
+                        type="button"
+                        className="reconcile-refund-btn"
+                        disabled={reconcilingId === o._id}
+                        onClick={() => reconcileOrderRefund(o._id)}
+                      >
+                        {reconcilingId === o._id ? "Reconciling..." : "Reconcile Refund"}
+                      </button>
+                    )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {refundTarget && (
+        <div className="admin-refund-modal-overlay">
+          <form className="admin-refund-modal" onSubmit={submitRefund}>
+            <h3>Issue Razorpay Refund</h3>
+            <p className="small">
+              Order #{refundTarget._id.slice(-6)} · Paid ₹{refundTarget.totalAmount} · Remaining ₹{getRemainingRefundable(refundTarget)}
+            </p>
+
+            <label className="admin-refund-label">
+              Refund Amount (INR)
+              <input
+                type="number"
+                step="0.01"
+                min="1"
+                max={getRemainingRefundable(refundTarget)}
+                value={refundAmountInput}
+                onChange={(e) => setRefundAmountInput(e.target.value)}
+                required
+              />
+            </label>
+
+            <label className="admin-refund-label">
+              Reason / Note (Optional)
+              <input
+                type="text"
+                maxLength={250}
+                placeholder="e.g. Customer cancelled order"
+                value={refundReasonInput}
+                onChange={(e) => setRefundReasonInput(e.target.value)}
+              />
+            </label>
+
+            <div className="admin-refund-modal-actions">
+              <button type="submit" className="confirm-refund-btn" disabled={refundSubmitting}>
+                {refundSubmitting ? "Processing..." : "Confirm Refund"}
+              </button>
+              <button
+                type="button"
+                className="cancel-refund-modal-btn"
+                onClick={() => setRefundTarget(null)}
+                disabled={refundSubmitting}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

@@ -201,3 +201,83 @@
     width: 100%;
   }
 }
+
+/* Customer Refund Status Box */
+.refund-status-box {
+  margin: 14px 0 18px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border-left: 4px solid #7a14c7;
+  background-color: #faf5ff;
+}
+
+.refund-status-box.refund-pending,
+.refund-status-box.refund-processing {
+  border-left-color: #d4af37;
+  background-color: #fffdf4;
+}
+
+.refund-status-box.refund-processed {
+  border-left-color: #2e7d32;
+  background-color: #f4fbf5;
+}
+
+.refund-status-box.refund-failed {
+  border-left-color: #c62828;
+  background-color: #fff5f5;
+}
+
+.refund-status-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.refund-status-title {
+  font-weight: 700;
+  font-size: 15px;
+  color: #2c004f;
+}
+
+.refund-amount-pill {
+  background: #5e0099;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 3px 10px;
+  border-radius: 14px;
+}
+
+.refund-status-message {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  color: #444;
+  line-height: 1.45;
+}
+
+.refund-status-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12.5px;
+  color: #555;
+}
+
+.refund-history-list {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(94, 0, 153, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #555;
+}
+
+.refund-history-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
