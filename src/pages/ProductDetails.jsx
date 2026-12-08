@@ -92,6 +92,11 @@ const ProductDetails = () => {
       const data = res?.data || null;
       if (data?.available) {
         estimateCacheRef.current.set(cacheKey, data);
+        if (!state && data?.source !== "state_district_fallback" && data?.source !== "state_district_selection") {
+          setSelectedState("");
+          setSelectedDistrict("");
+          setShowLocationFallback(false);
+        }
       } else if (data?.canSelectLocationFallback) {
         setShowLocationFallback(true);
         ensureZoneCatalog();
@@ -609,7 +614,7 @@ const ProductDetails = () => {
                 return (
                   <p className="pincode-result-msg unavailable">
                     {deliveryState.data.message ||
-                      "Delivery timeframe is unavailable for this location. You can still continue checkout without an estimate."}
+                      "Delivery estimate unavailable. You can still continue checkout without an estimate."}
                   </p>
                 );
               })()}

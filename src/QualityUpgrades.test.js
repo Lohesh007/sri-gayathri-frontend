@@ -1,6 +1,6 @@
 import React from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import API from "./api";
 import { AuthContext } from "./context/AuthContext";
@@ -471,12 +471,7 @@ test("ProductDetails calculates PIN delivery zones from backend, caches lookups,
       });
     }
     if (url === "/orders/delivery-zones") {
-      return Promise.resolve({
-        data: {
-          states: ["TAMIL NADU", "KERALA"],
-          districtsByState: { "TAMIL NADU": ["NAGAPATTINAM", "CHENNAI"], KERALA: ["ERNAKULAM"] },
-        },
-      });
+      return Promise.resolve({ data: {} });
     }
     return Promise.resolve({ data: [] });
   });
@@ -587,7 +582,21 @@ test("ProductDetails calculates PIN delivery zones from backend, caches lookups,
   const keralaResult = await screen.findByText(/· Nearby States/i);
   expect(keralaResult).toHaveTextContent(/Estimated delivery to Ernakulam, Kerala: 6–8 days · Nearby States/i);
 
-  // Switching state clears previously selected district and shows only the new state's districts
+  // Switching state across India (Kerala -> Maharashtra -> Assam -> Tamil Nadu) dynamically updates & clears districts
+  fireEvent.change(stateSelect, { target: { value: "MAHARASHTRA" } });
+  const mahDistrictSelect = screen.getByLabelText(/Select delivery district/i);
+  expect(mahDistrictSelect.value).toBe("");
+  expect(within(mahDistrictSelect).getByRole("option", { name: "Mumbai" })).toBeInTheDocument();
+  fireEvent.change(mahDistrictSelect, { target: { value: "MUMBAI" } });
+  expect(mahDistrictSelect.value).toBe("MUMBAI");
+
+  // Changing to Assam clears previous Mumbai selection and shows Kamrup Metro (never Mumbai or Ernakulam)
+  fireEvent.change(stateSelect, { target: { value: "ASSAM" } });
+  const assamDistrictSelect = screen.getByLabelText(/Select delivery district/i);
+  expect(assamDistrictSelect.value).toBe("");
+  expect(within(assamDistrictSelect).getByRole("option", { name: "Kamrup Metro" })).toBeInTheDocument();
+  expect(within(assamDistrictSelect).queryByRole("option", { name: "Mumbai" })).not.toBeInTheDocument();
+
   fireEvent.change(stateSelect, { target: { value: "TAMIL NADU" } });
   const tnDistrictSelect = screen.getByLabelText(/Select delivery district/i);
   expect(tnDistrictSelect.value).toBe("");
@@ -610,15 +619,26 @@ test("ProductDetails calculates PIN delivery zones from backend, caches lookups,
   expect(await screen.findByRole("alert")).toHaveTextContent(/Selected district does not belong to TAMIL NADU/i);
 });
 
-test("validateFallbackLocation rejects mismatched state/district pairs before submission", () => {
-  const { validateFallbackLocation } = require("./utils/deliveryZones");
-  const districtsByState = {
-    "TAMIL NADU": ["NAGAPATTINAM", "CHENNAI"],
-    MAHARASHTRA: ["MUMBAI", "PUNE"],
-  };
-  expect(validateFallbackLocation({ state: "", district: "CHENNAI", districtsByState }).valid).toBe(false);
-  expect(validateFallbackLocation({ state: "MAHARASHTRA", district: "NAGAPATTINAM", districtsByState }).valid).toBe(false);
-  expect(validateFallbackLocation({ state: "TAMIL NADU", district: "NAGAPATTINAM", districtsByState }).valid).toBe(true);
+test("all 36 Indian States and UTs provide dynamic districts offline and validateFallbackLocation blocks mismatches", () => {
+  const {
+    INDIAN_STATES,
+    getDistrictOptionsForState,
+    validateFallbackLocation,
+  } = require("./utils/deliveryZones");
+  expect(INDIAN_STATES.length).toBe(36);
+  for (const state of INDIAN_STATES) {
+    expect(getDistrictOptionsForState(state).length).toBeGreaterThan(0);
+  }
+  expect(getDistrictOptionsForState("MAHARASHTRA")).toContain("MUMBAI");
+  expect(getDistrictOptionsForState("ASSAM")).toContain("KAMRUP METRO");
+  expect(getDistrictOptionsForState("KARNATAKA")).toContain("BENGALURU URBAN");
+  expect(getDistrictOptionsForState("LADAKH")).toContain("LEH LADAKH");
+  expect(getDistrictOptionsForState("LAKSHADWEEP")).toContain("LAKSHADWEEP DISTRICT");
+
+  expect(validateFallbackLocation({ state: "", district: "CHENNAI" }).valid).toBe(false);
+  expect(validateFallbackLocation({ state: "MAHARASHTRA", district: "NAGAPATTINAM" }).valid).toBe(false);
+  expect(validateFallbackLocation({ state: "KARNATAKA", district: "MUMBAI" }).valid).toBe(false);
+  expect(validateFallbackLocation({ state: "MAHARASHTRA", district: "MUMBAI" }).valid).toBe(true);
 });
 
 test("Cart recalculates shipping from ₹50 to Free at ₹1,000 and shows zone delivery estimate before payment", async () => {
@@ -688,8 +708,11 @@ test("Cart recalculates shipping from ₹50 to Free at ₹1,000 and shows zone d
   expect(within(confirmDialog).getByText(/Total Payable:/i)).toHaveTextContent("₹1000");
 });
 
-test("Cart shows State/District fallback when checkout address lacks PIN and resolves zone estimate cleanly", async () => {
+test("Cart supports all-India State/District fallback and allows checkout even when delivery estimate is unavailable", async () => {
   sessionStorage.setItem("token", "tok");
+  process.env.REACT_APP_RAZORPAY_KEY_ID = "rzp_test_mock";
+  window.Razorpay = jest.fn(() => ({ open: jest.fn() }));
+
   API.get.mockImplementation((url) => {
     if (url === "/cart") {
       return Promise.resolve({
@@ -709,36 +732,70 @@ test("Cart shows State/District fallback when checkout address lacks PIN and res
     }
     if (url === "/users/profile") {
       return Promise.resolve({
-        data: { username: "Devotee", mobile: "9876543210", address: "MG Road, Kochi" },
+        data: { username: "Devotee", mobile: "9876543210", address: "MG Road, Mumbai" },
       });
     }
     return Promise.resolve({ data: [] });
   });
   API.post.mockImplementation((url, body) => {
-    if (url === "/orders/delivery-estimate" && body.state === "KERALA") {
+    if (url === "/orders/delivery-estimate" && body.state === "MAHARASHTRA" && body.district === "MUMBAI") {
       return Promise.resolve({
         data: {
           available: true,
           status: "calculated",
-          state: "KERALA",
-          zone: "nearby_states",
-          zoneName: "Nearby States",
-          label: "6–8 days",
+          district: "MUMBAI",
+          state: "MAHARASHTRA",
+          zone: "other_states",
+          zoneName: "Other Indian States",
+          label: "8–12 days",
         },
       });
     }
-    return Promise.resolve({ data: { available: false, status: "unavailable" } });
+    if (url === "/payment/create-order") {
+      return Promise.resolve({ data: { orderId: "order_mock_123", amount: 700 } });
+    }
+    return Promise.resolve({
+      data: {
+        available: false,
+        status: "unavailable",
+        message: "Delivery estimate unavailable for this location. You may still continue checkout without an estimate.",
+      },
+    });
   });
 
   renderWithAppProviders(<Cart />, { authOverrides: { token: "tok" } });
   expect(await screen.findByText("Holy Statue")).toBeInTheDocument();
 
+  // Open checkout modal without PIN -> shows Delivery estimate unavailable + 36-state/district dropdowns
   fireEvent.click(screen.getByRole("button", { name: /Proceed to Checkout/i }));
   const confirmDialog = await screen.findByRole("dialog");
-  const stateSelect = await within(confirmDialog).findByLabelText(/Select delivery state/i);
-  fireEvent.change(stateSelect, { target: { value: "KERALA" } });
+  expect(within(confirmDialog).getByText(/Delivery estimate unavailable/i)).toBeInTheDocument();
 
-  expect(await within(confirmDialog).findByText(/6–8 days \(Kerala · Nearby States\)/i)).toBeInTheDocument();
+  // Unavailable estimate does NOT block checkout/payment
+  fireEvent.click(within(confirmDialog).getByRole("button", { name: /Confirm & Pay/i }));
+  const payConfirmBtn = await screen.findByRole("button", { name: /Yes, Pay Now/i });
+  fireEvent.click(payConfirmBtn);
+  await waitFor(() =>
+    expect(API.post).toHaveBeenCalledWith(
+      "/payment/create-order",
+      expect.objectContaining({ expectedSubtotal: 650, expectedShippingCharge: 50, expectedTotalAmount: 700 }),
+      expect.any(Object)
+    )
+  );
+
+  // Also verify selecting any Indian State & District (Maharashtra -> Mumbai) updates estimate & clears when switched
+  const stateSelect = within(confirmDialog).getByLabelText(/Select delivery state/i);
+  fireEvent.change(stateSelect, { target: { value: "MAHARASHTRA" } });
+  const districtSelect = await within(confirmDialog).findByLabelText(/Select delivery district/i);
+  fireEvent.change(districtSelect, { target: { value: "MUMBAI" } });
+
+  expect(await within(confirmDialog).findByText(/8–12 days \(Mumbai, Maharashtra · Other Indian States\)/i)).toBeInTheDocument();
+
+  fireEvent.change(stateSelect, { target: { value: "ASSAM" } });
+  const assamDistrictSelect = within(confirmDialog).getByLabelText(/Select delivery district/i);
+  expect(assamDistrictSelect.value).toBe("");
+  expect(within(assamDistrictSelect).getByRole("option", { name: "Kamrup Metro" })).toBeInTheDocument();
+  delete window.Razorpay;
 });
 
 test("Orders and AdminOrders display subtotal, shipping charge, total, and persisted zone delivery estimate", async () => {

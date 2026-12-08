@@ -204,6 +204,9 @@ const Cart = () => {
           const estimateData = res?.data || null;
           if (estimateData?.available) {
             estimateCacheRef.current.set(cacheKey, estimateData);
+            if (estimateData?.source === "pincode_dataset") {
+              setShowLocationFallback(false);
+            }
           } else if (estimateData?.canSelectLocationFallback) {
             setShowLocationFallback(true);
           }
@@ -698,49 +701,39 @@ const Cart = () => {
                       </div>
                     );
                   })() : deliveryEstimate.status === "missing_pincode" ? (
-                    <div>
-                      <p style={{ margin: 0 }}>
-                        <strong>Estimated Delivery:</strong> Unavailable without a 6-digit PIN code or State selection. You may continue checkout, or select your State &amp; District below.
-                      </p>
-                      <DeliveryLocationFallback
-                        idPrefix="checkout-delivery-fallback"
-                        states={zoneCatalog?.states}
-                        districtsByState={zoneCatalog?.districtsByState}
-                        selectedState={selectedState}
-                        selectedDistrict={selectedDistrict}
-                        onStateChange={(nextState) => {
-                          setSelectedState(nextState);
-                          setSelectedDistrict("");
-                        }}
-                        onDistrictChange={setSelectedDistrict}
-                      />
-                    </div>
+                    <p style={{ margin: 0 }}>
+                      <strong>Estimated Delivery:</strong> Delivery estimate unavailable without a 6-digit PIN code or State selection. You may continue checkout without an estimate, or select your State &amp; District below.
+                    </p>
                   ) : (
-                    <div>
-                      <p
-                        style={{ margin: 0 }}
-                        className={deliveryEstimate.data?.isValidationError ? "pincode-result-msg error" : undefined}
-                        role={deliveryEstimate.data?.isValidationError ? "alert" : undefined}
-                      >
-                        <strong>Estimated Delivery:</strong>{" "}
-                        {deliveryEstimate.data?.message ||
-                          "Delivery timeframe is unavailable for this location. You may still continue checkout and place your order."}
-                      </p>
-                      {(showLocationFallback || deliveryEstimate.data?.canSelectLocationFallback) && (
-                        <DeliveryLocationFallback
-                          idPrefix="checkout-delivery-fallback"
-                          states={zoneCatalog?.states}
-                          districtsByState={zoneCatalog?.districtsByState}
-                          selectedState={selectedState}
-                          selectedDistrict={selectedDistrict}
-                          onStateChange={(nextState) => {
-                            setSelectedState(nextState);
-                            setSelectedDistrict("");
-                          }}
-                          onDistrictChange={setSelectedDistrict}
-                        />
-                      )}
-                    </div>
+                    <p
+                      style={{ margin: 0 }}
+                      className={deliveryEstimate.data?.isValidationError ? "pincode-result-msg error" : undefined}
+                      role={deliveryEstimate.data?.isValidationError ? "alert" : undefined}
+                    >
+                      <strong>Estimated Delivery:</strong>{" "}
+                      {deliveryEstimate.data?.message ||
+                        "Delivery estimate unavailable for this location. You may still continue checkout without an estimate."}
+                    </p>
+                  )}
+
+                  {(deliveryEstimate.status === "missing_pincode" ||
+                    showLocationFallback ||
+                    Boolean(selectedState) ||
+                    Boolean(deliveryEstimate.data?.canSelectLocationFallback) ||
+                    deliveryEstimate.data?.source === "state_district_fallback" ||
+                    deliveryEstimate.data?.source === "state_district_selection") && (
+                    <DeliveryLocationFallback
+                      idPrefix="checkout-delivery-fallback"
+                      states={zoneCatalog?.states}
+                      districtsByState={zoneCatalog?.districtsByState}
+                      selectedState={selectedState}
+                      selectedDistrict={selectedDistrict}
+                      onStateChange={(nextState) => {
+                        setSelectedState(nextState);
+                        setSelectedDistrict("");
+                      }}
+                      onDistrictChange={setSelectedDistrict}
+                    />
                   )}
                 </div>
 
