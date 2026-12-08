@@ -1,4 +1,5 @@
 import React from "react";
+import { DELIVERY_ZONE_GUIDES, ESTIMATED_DELIVERY_DISCLAIMER } from "../utils/deliveryZones";
 import "../styles/AboutContact.css";
 
 const ShippingPolicy = () => {
@@ -15,7 +16,7 @@ const ShippingPolicy = () => {
         <div className="about-card policy-card">
           <h2 className="policy-heading">1. Destinations, Shipping Charges &amp; Order Summary</h2>
           <p>
-            We dispatch across India from our store in Velankanni, Nagapattinam, Tamil Nadu.
+            We dispatch across India from our store in Velankanni, Nagapattinam, Tamil Nadu (PIN 611111).
             A flat <strong>₹50 shipping charge</strong> applies to orders with an eligible cart
             subtotal below <strong>₹1,000</strong>. Orders of <strong>₹1,000 and above</strong> qualify
             for <strong>free shipping (₹0)</strong>. Your full breakdown (Subtotal, Shipping, Total) is
@@ -24,15 +25,19 @@ const ShippingPolicy = () => {
         </div>
 
         <div className="about-card policy-card">
-          <h2 className="policy-heading">2. Order Processing &amp; Estimated Delivery</h2>
+          <h2 className="policy-heading">2. Delivery Zones &amp; Estimated Delivery Timeframes</h2>
           <p>
             Orders are verified and prepared at our store in Velankanni. Orders are not packed or
-            dispatched on Sundays or public holidays.
+            dispatched on Sundays or public holidays. Estimated delivery timeframes by destination zone:
           </p>
-          <p>
-            <strong>Estimated Delivery:</strong> Within 1,000 km: <strong>5–10 days</strong>;
-            1,000 km and above: <strong>10–12 days</strong>, based on your delivery address.
-          </p>
+          <ul>
+            {DELIVERY_ZONE_GUIDES.map((zone) => (
+              <li key={zone.zone}>
+                <strong>{zone.zoneName}:</strong> {zone.label}
+              </li>
+            ))}
+          </ul>
+          <p>{ESTIMATED_DELIVERY_DISCLAIMER}</p>
         </div>
 
         <div className="about-card policy-card">
