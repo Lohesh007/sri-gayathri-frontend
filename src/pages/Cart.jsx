@@ -15,6 +15,7 @@ import {
 import {
   ESTIMATED_DELIVERY_DISCLAIMER,
   formatDeliveryEstimateSummary,
+  validateFallbackLocation,
 } from "../utils/deliveryZones";
 import DeliveryLocationFallback from "../components/DeliveryLocationFallback";
 import {
@@ -157,6 +158,27 @@ const Cart = () => {
       return;
     }
 
+    if (selectedState) {
+      const locationValidation = validateFallbackLocation({
+        state: selectedState,
+        district: selectedDistrict,
+        districtsByState: zoneCatalog?.districtsByState,
+      });
+      if (!locationValidation.valid) {
+        setSelectedDistrict("");
+        setDeliveryEstimate({
+          status: "ready",
+          data: {
+            available: false,
+            isValidationError: true,
+            canSelectLocationFallback: true,
+            message: locationValidation.error,
+          },
+        });
+        return;
+      }
+    }
+
     const cacheKey = `${validPin}|${selectedState}|${selectedDistrict}|${userAddressText.trim()}`;
     const cached = estimateCacheRef.current.get(cacheKey);
     if (cached) {
@@ -190,14 +212,23 @@ const Cart = () => {
       } catch (err) {
         if (!cancelled) {
           setShowLocationFallback(true);
+          const errData = err?.response?.data;
+          const isValidationError =
+            err?.response?.status === 400 ||
+            errData?.reason === "INVALID_DISTRICT" ||
+            errData?.reason === "INVALID_STATE" ||
+            errData?.reason === "INVALID_PINCODE";
           setDeliveryEstimate({
             status: "ready",
-            data: err?.response?.data || {
-              available: false,
-              canSelectLocationFallback: true,
-              message:
-                "Delivery estimate is currently unavailable for this PIN. You may select your State & District below or proceed with your order.",
-            },
+            data: errData
+              ? { ...errData, available: false, isValidationError, canSelectLocationFallback: true }
+              : {
+                  available: false,
+                  isValidationError,
+                  canSelectLocationFallback: true,
+                  message:
+                    "Delivery timeframe is unavailable for this location. You may still continue checkout and place your order.",
+                },
           });
         }
       }
@@ -207,7 +238,7 @@ const Cart = () => {
     return () => {
       cancelled = true;
     };
-  }, [confirmOpen, editing, resolvedPincode, selectedState, selectedDistrict, userAddressText, user, cart.length, token]);
+  }, [confirmOpen, editing, resolvedPincode, selectedState, selectedDistrict, zoneCatalog, userAddressText, user, cart.length, token]);
 
   // Quantity update
   const updateQty = async (id, qty) => {
@@ -324,6 +355,9 @@ const Cart = () => {
       }));
       if (cleanPincode) {
         setPincodeInput(cleanPincode);
+        setSelectedState("");
+        setSelectedDistrict("");
+        setShowLocationFallback(false);
       }
       setEditing(false);
       showAlert({
@@ -352,6 +386,22 @@ const Cart = () => {
         type: "error",
       });
       return;
+    }
+
+    if (selectedState) {
+      const locationValidation = validateFallbackLocation({
+        state: selectedState,
+        district: selectedDistrict,
+        districtsByState: zoneCatalog?.districtsByState,
+      });
+      if (!locationValidation.valid) {
+        showAlert({
+          title: "Validation Error",
+          message: locationValidation.error,
+          type: "error",
+        });
+        return;
+      }
     }
 
     showConfirm({
@@ -650,7 +700,7 @@ const Cart = () => {
                   })() : deliveryEstimate.status === "missing_pincode" ? (
                     <div>
                       <p style={{ margin: 0 }}>
-                        <strong>Estimated Delivery:</strong> Enter a valid 6-digit PIN code in Edit Details, or select your State &amp; District below.
+                        <strong>Estimated Delivery:</strong> Unavailable without a 6-digit PIN code or State selection. You may continue checkout, or select your State &amp; District below.
                       </p>
                       <DeliveryLocationFallback
                         idPrefix="checkout-delivery-fallback"
@@ -658,16 +708,23 @@ const Cart = () => {
                         districtsByState={zoneCatalog?.districtsByState}
                         selectedState={selectedState}
                         selectedDistrict={selectedDistrict}
-                        onStateChange={setSelectedState}
+                        onStateChange={(nextState) => {
+                          setSelectedState(nextState);
+                          setSelectedDistrict("");
+                        }}
                         onDistrictChange={setSelectedDistrict}
                       />
                     </div>
                   ) : (
                     <div>
-                      <p style={{ margin: 0 }}>
+                      <p
+                        style={{ margin: 0 }}
+                        className={deliveryEstimate.data?.isValidationError ? "pincode-result-msg error" : undefined}
+                        role={deliveryEstimate.data?.isValidationError ? "alert" : undefined}
+                      >
                         <strong>Estimated Delivery:</strong>{" "}
                         {deliveryEstimate.data?.message ||
-                          "Delivery estimate unavailable for this PIN code. You may select your State & District below or proceed with your order."}
+                          "Delivery timeframe is unavailable for this location. You may still continue checkout and place your order."}
                       </p>
                       {(showLocationFallback || deliveryEstimate.data?.canSelectLocationFallback) && (
                         <DeliveryLocationFallback
@@ -676,7 +733,10 @@ const Cart = () => {
                           districtsByState={zoneCatalog?.districtsByState}
                           selectedState={selectedState}
                           selectedDistrict={selectedDistrict}
-                          onStateChange={setSelectedState}
+                          onStateChange={(nextState) => {
+                            setSelectedState(nextState);
+                            setSelectedDistrict("");
+                          }}
                           onDistrictChange={setSelectedDistrict}
                         />
                       )}

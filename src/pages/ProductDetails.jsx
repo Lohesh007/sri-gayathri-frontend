@@ -17,6 +17,7 @@ import {
   DELIVERY_ZONE_GUIDES,
   ESTIMATED_DELIVERY_DISCLAIMER,
   formatDeliveryEstimateSummary,
+  validateFallbackLocation,
 } from "../utils/deliveryZones";
 import DeliveryLocationFallback from "../components/DeliveryLocationFallback";
 import {
@@ -99,17 +100,49 @@ const ProductDetails = () => {
     } catch (err) {
       setShowLocationFallback(true);
       ensureZoneCatalog();
+      const errData = err?.response?.data;
+      const reason = errData?.reason;
+      if (
+        err?.response?.status === 400 ||
+        reason === "INVALID_DISTRICT" ||
+        reason === "INVALID_STATE" ||
+        reason === "INVALID_PINCODE"
+      ) {
+        setDeliveryState({
+          status: "invalid",
+          data: null,
+          error:
+            errData?.message ||
+            "Please provide a valid Indian PIN code or State/District combination.",
+        });
+        return;
+      }
       setDeliveryState({
         status: "ready",
-        data: err?.response?.data || {
+        data: errData || {
           available: false,
           canSelectLocationFallback: true,
           message:
-            "Delivery estimate for this PIN could not be resolved right now. Please select your State & District below or proceed with your order.",
+            "Delivery timeframe is currently unavailable for this location. You can still continue checkout without an estimate.",
         },
         error: "",
       });
     }
+  };
+
+  const handleFallbackStateChange = (nextState) => {
+    setSelectedState(nextState);
+    setSelectedDistrict("");
+    setDeliveryState((prev) =>
+      prev.status === "invalid" ? { status: "idle", data: null, error: "" } : prev
+    );
+  };
+
+  const handleFallbackDistrictChange = (nextDistrict) => {
+    setSelectedDistrict(nextDistrict);
+    setDeliveryState((prev) =>
+      prev.status === "invalid" ? { status: "idle", data: null, error: "" } : prev
+    );
   };
 
   const checkDeliveryByPincode = async (e) => {
@@ -130,11 +163,16 @@ const ProductDetails = () => {
   };
 
   const checkDeliveryByLocation = async () => {
-    if (!selectedState) {
+    const validation = validateFallbackLocation({
+      state: selectedState,
+      district: selectedDistrict,
+      districtsByState: zoneCatalog?.districtsByState,
+    });
+    if (!validation.valid) {
       setDeliveryState({
         status: "invalid",
         data: null,
-        error: "Please select your state to check an estimated delivery zone.",
+        error: validation.error,
       });
       return;
     }
@@ -546,8 +584,8 @@ const ProductDetails = () => {
                   districtsByState={zoneCatalog?.districtsByState}
                   selectedState={selectedState}
                   selectedDistrict={selectedDistrict}
-                  onStateChange={setSelectedState}
-                  onDistrictChange={setSelectedDistrict}
+                  onStateChange={handleFallbackStateChange}
+                  onDistrictChange={handleFallbackDistrictChange}
                   onSubmit={checkDeliveryByLocation}
                   loading={deliveryState.status === "loading"}
                 />
@@ -571,7 +609,7 @@ const ProductDetails = () => {
                 return (
                   <p className="pincode-result-msg unavailable">
                     {deliveryState.data.message ||
-                      "Delivery estimate is currently unavailable. Please select your State & District above or proceed with your order."}
+                      "Delivery timeframe is unavailable for this location. You can still continue checkout without an estimate."}
                   </p>
                 );
               })()}

@@ -123,3 +123,33 @@ export const formatDeliveryEstimateSummary = (estimate) => {
 
   return { label, zoneName, locationText, detailText };
 };
+
+export const getDistrictOptionsForState = (state, districtsByState = null) => {
+  if (!state) return [];
+  const catalogList = districtsByState?.[state];
+  if (Array.isArray(catalogList) && catalogList.length > 0) {
+    return catalogList;
+  }
+  return DEFAULT_DISTRICTS_BY_STATE[state] || [];
+};
+
+export const validateFallbackLocation = ({ state, district = "", districtsByState = null } = {}) => {
+  if (!state) {
+    return {
+      valid: false,
+      error: "Please select a valid state before checking delivery.",
+    };
+  }
+  const cleanDistrict = String(district || "").trim();
+  if (!cleanDistrict) {
+    return { valid: true, error: "" };
+  }
+  const allowedDistricts = getDistrictOptionsForState(state, districtsByState);
+  if (allowedDistricts.length > 0 && !allowedDistricts.includes(cleanDistrict)) {
+    return {
+      valid: false,
+      error: "Selected district does not belong to the chosen state. Please choose a valid district.",
+    };
+  }
+  return { valid: true, error: "" };
+};

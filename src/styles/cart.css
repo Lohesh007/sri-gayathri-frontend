@@ -395,6 +395,11 @@
   font-size: 13px;
 }
 
+.checkout-estimate-box .pincode-result-msg.error {
+  color: #b71c1c;
+  font-weight: 600;
+}
+
 .confirm-actions {
   margin-top: 18px;
   display: flex;

@@ -1,8 +1,9 @@
 import React from "react";
 import {
   INDIAN_STATES,
-  DEFAULT_DISTRICTS_BY_STATE,
   formatTitleCase,
+  getDistrictOptionsForState,
+  validateFallbackLocation,
 } from "../utils/deliveryZones";
 
 const DeliveryLocationFallback = ({
@@ -15,13 +16,23 @@ const DeliveryLocationFallback = ({
   onDistrictChange,
   onSubmit,
   loading = false,
+  errorMessage = "",
   promptText = "Select your State & District:",
 }) => {
   const stateList = Array.isArray(states) && states.length > 0 ? states : INDIAN_STATES;
-  const districtOptions =
-    (selectedState &&
-      (districtsByState?.[selectedState] || DEFAULT_DISTRICTS_BY_STATE[selectedState])) ||
-    [];
+  const districtOptions = getDistrictOptionsForState(selectedState, districtsByState);
+  const locationValidation = selectedState
+    ? validateFallbackLocation({
+        state: selectedState,
+        district: selectedDistrict,
+        districtsByState,
+      })
+    : { valid: false, error: "" };
+  const displayedDistrict =
+    selectedDistrict && districtOptions.includes(selectedDistrict) ? selectedDistrict : "";
+  const activeError =
+    errorMessage || (selectedDistrict && !locationValidation.valid ? locationValidation.error : "");
+  const isSubmitDisabled = loading || !selectedState || !locationValidation.valid;
 
   return (
     <div className="delivery-fallback-box">
@@ -57,7 +68,7 @@ const DeliveryLocationFallback = ({
             <select
               id={`${idPrefix}-district`}
               aria-label="Select delivery district"
-              value={selectedDistrict}
+              value={displayedDistrict}
               onChange={(e) => onDistrictChange?.(e.target.value)}
             >
               <option value="">-- Optional District --</option>
@@ -75,12 +86,17 @@ const DeliveryLocationFallback = ({
             type="button"
             className="pincode-check-btn delivery-fallback-btn"
             onClick={onSubmit}
-            disabled={loading || !selectedState}
+            disabled={isSubmitDisabled}
           >
             {loading ? "Checking..." : "Check State"}
           </button>
         )}
       </div>
+      {activeError && (
+        <p className="pincode-result-msg error" role="alert">
+          {activeError}
+        </p>
+      )}
     </div>
   );
 };

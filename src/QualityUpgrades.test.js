@@ -586,6 +586,39 @@ test("ProductDetails calculates PIN delivery zones from backend, caches lookups,
 
   const keralaResult = await screen.findByText(/· Nearby States/i);
   expect(keralaResult).toHaveTextContent(/Estimated delivery to Ernakulam, Kerala: 6–8 days · Nearby States/i);
+
+  // Switching state clears previously selected district and shows only the new state's districts
+  fireEvent.change(stateSelect, { target: { value: "TAMIL NADU" } });
+  const tnDistrictSelect = screen.getByLabelText(/Select delivery district/i);
+  expect(tnDistrictSelect.value).toBe("");
+  expect(within(tnDistrictSelect).queryByRole("option", { name: "Ernakulam" })).not.toBeInTheDocument();
+  expect(within(tnDistrictSelect).getByRole("option", { name: "Nagapattinam" })).toBeInTheDocument();
+
+  // Backend 400 validation error (e.g. INVALID_DISTRICT) displays clearly with role="alert"
+  API.post.mockRejectedValueOnce({
+    response: {
+      status: 400,
+      data: {
+        available: false,
+        reason: "INVALID_DISTRICT",
+        message: "Selected district does not belong to TAMIL NADU.",
+      },
+    },
+  });
+  fireEvent.change(tnDistrictSelect, { target: { value: "CHENNAI" } });
+  fireEvent.click(screen.getByRole("button", { name: /Check State/i }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Selected district does not belong to TAMIL NADU/i);
+});
+
+test("validateFallbackLocation rejects mismatched state/district pairs before submission", () => {
+  const { validateFallbackLocation } = require("./utils/deliveryZones");
+  const districtsByState = {
+    "TAMIL NADU": ["NAGAPATTINAM", "CHENNAI"],
+    MAHARASHTRA: ["MUMBAI", "PUNE"],
+  };
+  expect(validateFallbackLocation({ state: "", district: "CHENNAI", districtsByState }).valid).toBe(false);
+  expect(validateFallbackLocation({ state: "MAHARASHTRA", district: "NAGAPATTINAM", districtsByState }).valid).toBe(false);
+  expect(validateFallbackLocation({ state: "TAMIL NADU", district: "NAGAPATTINAM", districtsByState }).valid).toBe(true);
 });
 
 test("Cart recalculates shipping from ₹50 to Free at ₹1,000 and shows zone delivery estimate before payment", async () => {
