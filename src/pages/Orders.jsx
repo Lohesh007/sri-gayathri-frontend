@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ModalContext } from "../context/ModalContext";
 import { getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
 import { BrandPageBadge } from "../components/BrandCrest";
+import { formatDeliveryEstimateSummary } from "../utils/deliveryZones";
 import {
   PackageIcon,
   TruckIcon,
@@ -398,15 +399,14 @@ const Orders = () => {
               {order.pincode && <p><strong>PIN Code:</strong> {order.pincode}</p>}
               {order.deliveryEstimate?.label ? (
                 <p>
-                  <strong>Estimated Delivery:</strong> {order.deliveryEstimate.label}
-                  {typeof order.deliveryEstimate.distanceKm === "number"
-                    ? ` (${order.deliveryEstimate.distanceKm} km from Velankanni)`
-                    : ""}
+                  <strong>Estimated Delivery:</strong>{" "}
+                  {formatDeliveryEstimateSummary(order.deliveryEstimate).detailText}{" "}
+                  <span className="delivery-estimate-note">(Estimate only, not guaranteed)</span>
                 </p>
               ) : order.deliveryEstimate?.status === "unavailable" ? (
                 <p>
                   <strong>Estimated Delivery:</strong>{" "}
-                  5–10 days within 1,000 km; 10–12 days at 1,000 km+ from Velankanni (route distance unavailable at checkout)
+                  Unavailable at checkout — standard zone timeframes apply upon dispatch from Velankanni (estimate only, not guaranteed).
                 </p>
               ) : null}
               {order.deliveryInstructions && (
