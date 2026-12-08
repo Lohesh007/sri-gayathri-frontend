@@ -5,6 +5,7 @@ import { ModalContext } from "../context/ModalContext";
 import API from "../api";
 import { useNavigate, Link } from "react-router-dom";
 import { PackageIcon, CartIcon, CheckCircleIcon } from "../components/Icons";
+import { BrandPageBadge } from "../components/BrandCrest";
 import "../styles/ProfilePage.css";
 
 const Profile = () => {
@@ -134,7 +135,8 @@ const Profile = () => {
 
         {/* MAIN PANEL CONTENT */}
         <div className="dashboard-main">
-          
+          <BrandPageBadge label="Customer Account" />
+
           {/* STATS OVERVIEW CARDS */}
           <section className="stats-row">
             <div className="stat-card orders">

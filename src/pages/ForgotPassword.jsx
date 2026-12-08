@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import API from "../api";
 import { ModalContext } from "../context/ModalContext";
 import { STORE_NAME } from "../utils/productHelpers";
+import { BrandCrestFull } from "../components/BrandCrest";
 import "../styles/Auth.css";
 
 const ForgotPassword = () => {
@@ -53,6 +54,7 @@ const ForgotPassword = () => {
   return (
     <div className="auth-container">
       <div className="auth-box">
+        <BrandCrestFull className="auth-brand-crest" />
         <h1 className="auth-title">{STORE_NAME}</h1>
         <h2 className="auth-heading">Forgot Password</h2>
 

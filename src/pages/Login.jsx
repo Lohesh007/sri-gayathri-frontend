@@ -4,6 +4,8 @@ import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import API from "../api";
 import { EyeIcon, EyeOffIcon } from "../components/Icons";
+import { BrandCrestFull } from "../components/BrandCrest";
+import { STORE_NAME } from "../utils/productHelpers";
 import "../styles/Auth.css";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 
@@ -67,7 +69,8 @@ const Login = () => {
     <div className="auth-container">
       <div className="auth-box">
         {/* Top Logo */}
-        <h1 className="auth-title">Sri Gayathri Religious</h1>
+        <BrandCrestFull className="auth-brand-crest" />
+        <h1 className="auth-title">{STORE_NAME}</h1>
         <h2 className="auth-heading">Welcome Back</h2>
 
         {message && <p className="auth-message">{message}</p>}

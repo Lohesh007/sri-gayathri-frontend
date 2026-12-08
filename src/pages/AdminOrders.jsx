@@ -4,6 +4,7 @@ import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import { useNavigate } from "react-router-dom";
 import { getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
+import { BrandPageBadge } from "../components/BrandCrest";
 import "../styles/admin-orders.css";
 
 export default function AdminOrders() {
@@ -244,7 +245,10 @@ export default function AdminOrders() {
   return (
     <div className="admin-orders-page">
       <div className="admin-orders-header">
-        <h1>Admin — Orders Dashboard</h1>
+        <div>
+          <BrandPageBadge label="Admin Orders" />
+          <h1>Admin — Orders Dashboard</h1>
+        </div>
 
         <div className="admin-controls">
           <select

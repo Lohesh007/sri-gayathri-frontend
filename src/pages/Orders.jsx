@@ -3,6 +3,7 @@ import API from "../api";
 import { Link, useNavigate } from "react-router-dom";
 import { ModalContext } from "../context/ModalContext";
 import { getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
+import { BrandPageBadge } from "../components/BrandCrest";
 import {
   PackageIcon,
   TruckIcon,
@@ -329,6 +330,7 @@ const Orders = () => {
 
   return (
     <div className="orders-container">
+      <BrandPageBadge label="Customer Orders" />
       <h1 className="orders-title">
         <PackageIcon size={24} /> My Orders
       </h1>

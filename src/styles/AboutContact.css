@@ -27,8 +27,13 @@
   border-top: 2px solid var(--color-brand-gold);
   color: var(--color-text-primary);
   text-align: center;
-  padding: 44px var(--page-gutter);
+  padding: 40px var(--page-gutter);
   margin-bottom: 28px;
+}
+
+.about-hero-crest {
+  max-width: 240px;
+  margin: 0 auto 16px;
 }
 
 .about-hero-title {

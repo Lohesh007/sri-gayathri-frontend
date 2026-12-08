@@ -14,6 +14,9 @@ import Home from "./pages/Home";
 import Contact from "./pages/Contact";
 import Orders from "./pages/Orders";
 import AdminOrders from "./pages/AdminOrders";
+import Footer from "./components/Footer";
+import Login from "./pages/Login";
+import About from "./pages/About";
 
 jest.mock("react-router-dom", () => {
   if (!global.TextEncoder) {
@@ -637,4 +640,42 @@ test("Orders and AdminOrders display subtotal, shipping charge, total, and persi
   expect(screen.getByText(/Shipping: ₹50/i)).toBeInTheDocument();
   expect(screen.getByText(/PIN: 560001/i)).toBeInTheDocument();
   expect(screen.getByText(/Est\. Delivery: 5–10 days/i)).toBeInTheDocument();
+});
+
+test("Redesigned homepage hero and core branded surfaces display finalized logo and controls", async () => {
+  API.get.mockResolvedValue({ data: [] });
+
+  const { unmount } = renderWithAppProviders(<Home />);
+  expect(
+    await screen.findByRole("img", { name: /Sri Gayathri Religious.*official crest/i })
+  ).toBeInTheDocument();
+  expect(screen.getByText("01 / 06")).toBeInTheDocument();
+  expect(screen.getByText("Save ₹1,000")).toBeInTheDocument();
+  expect(screen.queryByText(/NaN/i)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /View Product/i })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Browse Catalog/i })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Next featured item" }));
+  expect(screen.getByText("02 / 06")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Previous featured item" }));
+  expect(screen.getByText("01 / 06")).toBeInTheDocument();
+  unmount();
+
+  const { unmount: unmountFooter } = renderWithAppProviders(<Footer />);
+  expect(
+    screen.getByRole("img", { name: /Sri Gayathri Religious.*official logo/i })
+  ).toBeInTheDocument();
+  unmountFooter();
+
+  const { unmount: unmountLogin } = renderWithAppProviders(<Login />);
+  expect(
+    screen.getByRole("img", { name: /Sri Gayathri Religious.*official logo/i })
+  ).toBeInTheDocument();
+  unmountLogin();
+
+  renderWithAppProviders(<About />);
+  expect(
+    screen.getByRole("img", { name: /Sri Gayathri Religious.*official logo/i })
+  ).toBeInTheDocument();
 });
