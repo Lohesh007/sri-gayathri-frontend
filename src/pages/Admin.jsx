@@ -5,6 +5,7 @@ import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import { STORE_CATEGORIES, formatCategoryLabel, getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
 import { BrandPageBadge } from "../components/BrandCrest";
+import AdminHomepageManager from "../components/AdminHomepageManager";
 import { useNavigate } from "react-router-dom";
 
 const Admin = () => {
@@ -15,6 +16,7 @@ const Admin = () => {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState(STORE_CATEGORIES);
   const [subList, setSubList] = useState([]);
+  const [activeTab, setActiveTab] = useState("catalog");
 
   const [search, setSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState("All");
@@ -354,12 +356,38 @@ const Admin = () => {
     <div className="admin-dashboard">
       {/* HEADER */}
       <div className="admin-header">
-        <BrandPageBadge label="Storefront Admin" />
-        <h1>Admin Storefront Dashboard</h1>
-        <p>Manage all religious items catalog, prices, and stock inventory</p>
+        <div>
+          <BrandPageBadge label="Storefront Admin" />
+          <h1>Admin Storefront Dashboard</h1>
+          <p>Manage all religious items catalog, prices, stock inventory, and homepage layout</p>
+        </div>
+
+        <div className="admin-section-tabs" role="tablist" aria-label="Admin sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "catalog"}
+            className={`admin-section-tab ${activeTab === "catalog" ? "active" : ""}`}
+            onClick={() => setActiveTab("catalog")}
+          >
+            Product Catalog
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "homepage"}
+            className={`admin-section-tab ${activeTab === "homepage" ? "active" : ""}`}
+            onClick={() => setActiveTab("homepage")}
+          >
+            Homepage Management
+          </button>
+        </div>
       </div>
 
-      <div className="admin-content">
+      {activeTab === "homepage" ? (
+        <AdminHomepageManager />
+      ) : (
+        <div className="admin-content">
 
         {/* LEFT: ADD / EDIT PRODUCT FORM */}
         <div className="admin-form-box">
@@ -557,6 +585,7 @@ const Admin = () => {
         </div>
 
       </div>
+      )}
     </div>
   );
 };
