@@ -20,6 +20,11 @@
   box-shadow: var(--shadow-md);
 }
 
+.auth-brand-crest {
+  max-width: 210px;
+  margin: 0 auto 14px;
+}
+
 .auth-title {
   font-size: 14px;
   text-align: center;

@@ -5,6 +5,7 @@ import API from "../api";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import { useCatalog } from "../context/CatalogContext";
+import { BrandPageBadge } from "../components/BrandCrest";
 import {
   extractIndianPincode,
   formatCategoryLabel,
@@ -389,6 +390,9 @@ const ProductDetails = () => {
 
   return (
     <div className="details-page-wrapper">
+      <div className="details-brand-row">
+        <BrandPageBadge label="Authentic Catholic Craftsmanship" />
+      </div>
       <div className="details-page">
         {/* LEFT: GALLERY */}
         <div className="details-left">

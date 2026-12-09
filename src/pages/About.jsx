@@ -2,6 +2,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { STORE_NAME } from "../utils/productHelpers";
+import { BrandCrestFull } from "../components/BrandCrest";
 import {
   MapPinIcon,
   ShieldCheckIcon,
@@ -63,6 +64,7 @@ const About = () => {
       {/* HERO SECTION */}
       <section className="about-hero">
         <div className="about-hero-overlay">
+          <BrandCrestFull className="about-hero-crest" />
           <h1 className="about-hero-title">{STORE_NAME}</h1>
           <p className="about-hero-subtitle">
             Authentic Catholic devotional articles and religious gifts from the heart of Velankanni.

@@ -14,7 +14,7 @@
 }
 
 /* ======================================================
-   EDITORIAL BOUTIQUE HERO CARD
+   EDITORIAL HERITAGE HERO CARD
    ====================================================== */
 .cover-carousel-wrapper {
   margin-bottom: 36px;
@@ -22,28 +22,31 @@
 
 .hero-section {
   background: var(--color-surface-card);
-  border: 1px solid var(--color-border-subtle);
-  border-top: 3px solid var(--color-brand-gold);
-  border-radius: var(--radius-lg);
-  padding: 20px 26px;
+  border: 1px solid var(--color-border-strong);
+  border-top: 3px solid var(--color-brand-primary);
+  border-bottom: 2px solid var(--color-brand-gold);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: 24px 30px;
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   align-items: center;
-  gap: 28px;
-  box-shadow: var(--shadow-sm);
+  gap: 30px;
+  box-shadow: inset 0 0 0 1px rgba(184, 139, 61, 0.22), var(--shadow-md);
 }
 
 .hero-left-image,
 .cover-img-box {
   width: 100%;
-  background: var(--color-surface-page);
-  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-secondary);
+  border: 1.5px solid var(--color-brand-gold-light);
+  outline: 1px solid rgba(184, 139, 61, 0.35);
+  outline-offset: -6px;
   border-radius: var(--radius-md);
-  padding: 6px;
+  padding: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: clamp(320px, 34vw, 400px);
+  height: clamp(325px, 34vw, 405px);
   overflow: hidden;
   text-decoration: none;
 }
@@ -68,28 +71,53 @@
   min-width: 0;
 }
 
-.hero-brand-tagline {
-  display: inline-flex;
+.hero-crest-bar {
+  display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--color-brand-gold-text);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding-bottom: 12px;
+  gap: 14px;
+  width: 100%;
+  padding-bottom: 14px;
   margin-bottom: 14px;
   border-bottom: 1px solid var(--color-border-subtle);
-  width: 100%;
 }
 
-.hero-mini-logo {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--color-border-subtle);
-  object-fit: cover;
+.hero-full-logo {
+  width: 132px;
+  height: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  background: #fdf6e9;
+  object-fit: contain;
   flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.hero-crest-copy {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.hero-crest-labels {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hero-crest-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-brand-primary);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hero-crest-sub {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  line-height: 1.35;
 }
 
 .hero-meta-row {
@@ -105,7 +133,8 @@
   display: inline-block;
   background: var(--color-surface-secondary);
   color: var(--color-text-primary);
-  border-left: 3px solid var(--color-brand-gold);
+  border: 1px solid var(--color-border-subtle);
+  border-left: 3px solid var(--color-brand-primary);
   font-weight: 600;
   font-size: 12px;
   padding: 4px 10px;
@@ -115,37 +144,54 @@
 
 .hero-slide-counter {
   font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
+  font-weight: 700;
+  color: var(--color-brand-gold-text);
+  background: var(--color-surface-page);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 3px 10px;
   letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
 }
 
 .cover-title {
-  font-size: clamp(1.35rem, 2.3vw, 1.95rem);
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 2.5vw, 2.05rem);
   font-weight: 700;
   color: var(--color-text-primary);
-  margin: 0 0 14px;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
+  margin: 0 0 12px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 .cover-price-row {
   display: flex;
   align-items: baseline;
-  gap: 12px;
-  margin-bottom: 22px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 20px;
 }
 
 .cover-price {
-  font-size: 26px;
+  font-size: 27px;
   font-weight: 700;
-  color: var(--color-text-primary);
+  color: var(--color-brand-primary);
 }
 
 .cover-mrp {
-  font-size: 15px;
+  font-size: 14.5px;
   text-decoration: line-through;
   color: var(--color-text-secondary);
+}
+
+.cover-savings-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-brand-gold-text);
+  background: var(--color-surface-secondary);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 2px 9px;
 }
 
 .cover-action-group {
@@ -162,7 +208,7 @@
   border-radius: var(--radius-sm);
   font-weight: 600;
   font-size: 14.5px;
-  border: none;
+  border: 1px solid var(--color-brand-primary-deeper);
   cursor: pointer;
   min-height: 44px;
   transition: background 0.2s ease;
@@ -174,7 +220,7 @@
 
 .hero-browse-link {
   padding: 11px 18px;
-  border: 1px solid var(--color-border-strong);
+  border: 1.5px solid var(--color-brand-gold);
   border-radius: var(--radius-sm);
   color: var(--color-text-primary);
   text-decoration: none;
@@ -183,13 +229,14 @@
   min-height: 44px;
   display: inline-flex;
   align-items: center;
-  background: var(--color-surface-card);
-  transition: background 0.2s ease, border-color 0.2s ease;
+  background: var(--color-surface-page);
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .hero-browse-link:hover {
   background: var(--color-surface-secondary);
-  border-color: var(--color-brand-gold);
+  border-color: var(--color-brand-primary);
+  color: var(--color-brand-primary);
 }
 
 /* HERO CAROUSEL CONTROLS */
@@ -197,8 +244,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  margin-top: 14px;
+  gap: 16px;
+  padding: 10px 16px;
+  background: var(--color-surface-secondary);
+  border: 1px solid var(--color-border-strong);
+  border-top: none;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
 .carousel-dots-group {
@@ -208,13 +259,14 @@
 }
 
 .hero-nav-arrow {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border-strong);
   background: var(--color-surface-card);
-  color: var(--color-text-primary);
+  color: var(--color-brand-primary);
   font-size: 18px;
+  font-weight: 600;
   line-height: 1;
   cursor: pointer;
   display: inline-flex;
@@ -224,7 +276,7 @@
 }
 
 .hero-nav-arrow:hover {
-  background: var(--color-surface-secondary);
+  background: var(--color-surface-page);
   border-color: var(--color-brand-gold);
 }
 
@@ -233,7 +285,7 @@
   height: 8px;
   padding: 0;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-brand-gold);
   background: var(--color-surface-card);
   cursor: pointer;
   transition: width 0.2s ease, background 0.2s ease, border-color 0.2s ease;
@@ -242,7 +294,7 @@
 .carousel-dot.active {
   background: var(--color-brand-primary);
   border-color: var(--color-brand-primary);
-  width: 22px;
+  width: 24px;
 }
 
 /* ======================================================
@@ -696,20 +748,32 @@
 
   .hero-left-image,
   .cover-img-box {
-    height: 280px;
+    height: 270px;
     max-height: none;
     aspect-ratio: auto;
-    padding: 6px;
+    padding: 8px;
   }
 
-  .hero-brand-tagline {
+  .hero-crest-bar {
+    gap: 10px;
     margin-bottom: 10px;
-    padding-bottom: 8px;
-    font-size: 11px;
+    padding-bottom: 10px;
+  }
+
+  .hero-full-logo {
+    width: 108px;
+  }
+
+  .hero-crest-kicker {
+    font-size: 10.5px;
+  }
+
+  .hero-crest-sub {
+    font-size: 11.5px;
   }
 
   .cover-title {
-    font-size: 20px;
+    font-size: 21px;
     margin-bottom: 10px;
   }
 
@@ -718,7 +782,7 @@
   }
 
   .cover-price {
-    font-size: 22px;
+    font-size: 23px;
   }
 
   .business-list {
@@ -749,11 +813,20 @@
     margin-bottom: 14px;
   }
 
-  /* Tall mobile hero keeps product image large and centered without excess padding */
+  /* Compact mobile hero keeps product image clear without tall vertical scrolling */
   .hero-left-image,
   .cover-img-box {
-    height: 245px;
-    padding: 4px;
+    height: 230px;
+    padding: 6px;
+  }
+
+  .hero-full-logo {
+    width: 96px;
+  }
+
+  .hero-nav-arrow {
+    width: 44px;
+    height: 44px;
   }
 
   .cover-action-group {

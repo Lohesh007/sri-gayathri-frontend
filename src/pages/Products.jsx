@@ -11,6 +11,7 @@ import {
   handleImageFallback,
 } from "../utils/productHelpers";
 import { SearchIcon, StarIcon, AlertCircleIcon } from "../components/Icons";
+import { BrandPageBadge } from "../components/BrandCrest";
 import "../styles/ecommerce.css";
 
 const PRODUCTS_PER_PAGE = 20;
@@ -156,6 +157,7 @@ const Products = () => {
 
   return (
     <div className="products-page">
+      <BrandPageBadge label="Sacred Collection" />
       <h1 className="page-title gold-text">Our Products</h1>
 
       {/* SEARCH AND SORT BAR */}

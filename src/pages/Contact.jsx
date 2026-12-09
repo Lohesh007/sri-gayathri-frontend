@@ -3,6 +3,7 @@ import React, { useState, useContext, useRef } from "react";
 import { ModalContext } from "../context/ModalContext";
 import ReCaptchaCheckbox from "../components/ReCaptchaCheckbox";
 import { STORE_NAME } from "../utils/productHelpers";
+import { BrandCrestFull } from "../components/BrandCrest";
 import { MapPinIcon, PhoneIcon, MailIcon } from "../components/Icons";
 import "../styles/AboutContact.css";
 import emailjs from "@emailjs/browser";
@@ -205,6 +206,7 @@ const Contact = () => {
       {/* HEADER SECTION */}
       <section className="about-hero">
         <div className="about-hero-overlay">
+          <BrandCrestFull className="about-hero-crest" />
           <h1 className="about-hero-title">Contact Our Team</h1>
           <p className="about-hero-subtitle">
             Have queries about bulk orders, product customization, or store pick-up? We are here to help.

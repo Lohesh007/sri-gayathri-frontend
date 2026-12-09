@@ -207,24 +207,24 @@
   margin: 14px 0 18px;
   padding: 14px 16px;
   border-radius: 10px;
-  border-left: 4px solid #7a14c7;
-  background-color: #faf5ff;
+  border-left: 4px solid var(--color-brand-primary);
+  background-color: var(--color-brand-primary-soft);
 }
 
 .refund-status-box.refund-pending,
 .refund-status-box.refund-processing {
-  border-left-color: #d4af37;
-  background-color: #fffdf4;
+  border-left-color: var(--color-brand-gold);
+  background-color: var(--color-warning-bg);
 }
 
 .refund-status-box.refund-processed {
-  border-left-color: #2e7d32;
-  background-color: #f4fbf5;
+  border-left-color: var(--color-success);
+  background-color: var(--color-success-bg);
 }
 
 .refund-status-box.refund-failed {
-  border-left-color: #c62828;
-  background-color: #fff5f5;
+  border-left-color: var(--color-danger);
+  background-color: var(--color-danger-bg);
 }
 
 .refund-status-header {
@@ -238,12 +238,12 @@
 .refund-status-title {
   font-weight: 700;
   font-size: 15px;
-  color: #2c004f;
+  color: var(--color-text-primary);
 }
 
 .refund-amount-pill {
-  background: #5e0099;
-  color: #ffffff;
+  background: var(--color-brand-primary);
+  color: var(--color-text-inverse);
   font-weight: 700;
   font-size: 13px;
   padding: 3px 10px;
@@ -253,7 +253,7 @@
 .refund-status-message {
   margin: 0 0 8px;
   font-size: 13.5px;
-  color: #444;
+  color: var(--color-text-secondary);
   line-height: 1.45;
 }
 

@@ -1,5 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { STORE_NAME } from "../utils/productHelpers";
+import { BrandCrestFull } from "./BrandCrest";
 import "../styles/Footer.css";
 
 const Footer = () => {
@@ -10,7 +12,8 @@ const Footer = () => {
         
         {/* Brand Section */}
         <div className="footer-brand">
-          <h2>Sri Gayathri Religious</h2>
+          <BrandCrestFull className="footer-brand-crest" variant="footer" />
+          <h2>{STORE_NAME}</h2>
           <p>Velankanni · Nagapattinam · Tamil Nadu</p>
         </div>
 

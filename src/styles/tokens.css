@@ -1,31 +1,31 @@
 /* =========================================================
-   SRI GAYATHRI RELIGIOUS — WARM IVORY & BURGUNDY DESIGN SYSTEM
+   SRI GAYATHRI RELIGIOUS & FANCY — IVORY, MAROON & GOLD THEME
    ========================================================= */
 
 :root {
-  /* Core Ivory, Brown, Burgundy & Antique Gold Palette */
-  --color-surface-page: #f8f5ef;
-  --color-surface-secondary: #f1eadf;
-  --color-surface-card: #fffefa;
-  --color-surface-muted: #f1eadf;
+  /* Core Ivory, Dark Brown, Deep Maroon & Muted Antique Gold Palette */
+  --color-surface-page: #fbf5e9;
+  --color-surface-secondary: #f3e8d2;
+  --color-surface-card: #fffdf8;
+  --color-surface-muted: #f3e8d2;
 
-  --color-text-primary: #44352e;
-  --color-text-secondary: #786b60;
-  --color-text-muted: #786b60;
-  --color-text-inverse: #fffefa;
+  --color-text-primary: #3b241a;
+  --color-text-secondary: #6c5144;
+  --color-text-muted: #6c5144;
+  --color-text-inverse: #fffdf8;
 
-  --color-brand-primary: #783d42;
-  --color-brand-primary-dark: #603037;
-  --color-brand-primary-deeper: #44352e;
-  --color-brand-primary-soft: #f1eadf;
+  --color-brand-primary: #6d121f;
+  --color-brand-primary-dark: #540c16;
+  --color-brand-primary-deeper: #3d0810;
+  --color-brand-primary-soft: #f5ebda;
 
-  --color-brand-gold: #b08a4a;
-  --color-brand-gold-hover: #967238;
-  --color-brand-gold-text: #7a5c28;
-  --color-brand-gold-light: #e7ded1;
+  --color-brand-gold: #b88b3d;
+  --color-brand-gold-hover: #99702c;
+  --color-brand-gold-text: #7d591d;
+  --color-brand-gold-light: #e5d6bd;
 
-  --color-border-subtle: #e7ded1;
-  --color-border-strong: #d5c7b6;
+  --color-border-subtle: #e5d6bd;
+  --color-border-strong: #cfb895;
 
   /* Semantic States */
   --color-success: #246a45;
@@ -34,11 +34,12 @@
   --color-warning-bg: #fbf4e6;
   --color-danger: #9e2a2b;
   --color-danger-bg: #fdf1f1;
-  --color-info: #44352e;
-  --color-info-bg: #f1eadf;
+  --color-info: #3b241a;
+  --color-info-bg: #f3e8d2;
 
   /* Typography */
   --font-sans: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
 
   /* Restrained Architectural Radii */
   --radius-xs: 4px;
@@ -48,9 +49,9 @@
   --radius-pill: 999px;
 
   /* Subtle Warm Shadows */
-  --shadow-sm: 0 1px 4px rgba(68, 53, 46, 0.05);
-  --shadow-md: 0 6px 18px rgba(68, 53, 46, 0.08);
-  --shadow-lg: 0 12px 28px rgba(68, 53, 46, 0.12);
+  --shadow-sm: 0 2px 6px rgba(59, 36, 26, 0.06);
+  --shadow-md: 0 6px 18px rgba(59, 36, 26, 0.08);
+  --shadow-lg: 0 12px 28px rgba(59, 36, 26, 0.11);
 
   /* Consistent Container & Spacing */
   --container-max: 1200px;
@@ -151,6 +152,47 @@ textarea {
 
 .not-found-home-btn:hover {
   background: var(--color-brand-primary-dark);
+}
+
+/* Shared Brand Logo Framing Utilities */
+.brand-crest-full {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  background: #fdf6e9;
+  box-shadow: var(--shadow-sm);
+}
+
+.brand-page-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 8px;
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  margin-bottom: 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.brand-page-badge-emblem {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--color-brand-gold);
+  background: #fdf6e9;
+  flex-shrink: 0;
+}
+
+.brand-page-badge-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-brand-primary);
+  letter-spacing: 0.4px;
 }
 
 /* Respect reduced motion user preference */

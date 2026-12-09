@@ -6,7 +6,12 @@ import { STORE_NAME, getSafeImageSrc, handleImageFallback } from "../utils/produ
 import { SparkleCrossIcon } from "../components/Icons";
 import "../styles/Home.css";
 
-import logo from "../assets/logo.png";
+import fullLogo from "../assets/logo-full.jpg";
+
+const parsePriceValue = (value) => {
+  const num = Number(String(value ?? "").replace(/,/g, "").trim());
+  return Number.isFinite(num) ? num : 0;
+};
 
 const TEST_PRODUCT_PATTERN = /^test(\s+product)?$/i;
 
@@ -289,6 +294,9 @@ const Home = () => {
   const getProductRoute = (p) => (p?._id ? `/product/${p._id}` : "/products");
 
   const activeCover = coverProducts[currentSlide];
+  const activePriceNum = parsePriceValue(activeCover.price);
+  const activeMrpNum = parsePriceValue(activeCover.mrp);
+  const coverSavings = activeMrpNum > activePriceNum ? activeMrpNum - activePriceNum : 0;
 
   const handlePrevSlide = () => {
     setCurrentSlide((prev) => (prev === 0 ? coverProducts.length - 1 : prev - 1));
@@ -300,10 +308,10 @@ const Home = () => {
 
   return (
     <div className="home-container">
-      {/* EDITORIAL BOUTIQUE HERO CARD */}
+      {/* EDITORIAL HERITAGE HERO CARD */}
       <div className="cover-carousel-wrapper">
         <div
-          className="hero-section cover-carousel-slide"
+          className="hero-section cover-carousel-slide hero-section--redesigned"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
@@ -318,15 +326,24 @@ const Home = () => {
           </Link>
 
           <div className="hero-right-text">
-            <div className="hero-brand-tagline">
-              <img src={logo} alt={`${STORE_NAME} logo`} className="hero-mini-logo" />
-              <span>{STORE_NAME} · Velankanni</span>
+            <div className="hero-crest-bar">
+              <img
+                src={fullLogo}
+                alt={`${STORE_NAME} - Velankanni official crest`}
+                className="hero-full-logo"
+              />
+              <div className="hero-crest-copy">
+                <div className="hero-crest-labels">
+                  <span className="hero-crest-kicker">Est. Velankanni · Tamil Nadu</span>
+                  <span className="hero-crest-sub">Traditional Catholic Devotional Store</span>
+                </div>
+              </div>
             </div>
 
             <div className="hero-meta-row">
               <span className="cover-badge">{activeCover.badge}</span>
               <span className="hero-slide-counter">
-                0{currentSlide + 1} / 0{coverProducts.length}
+                {String(currentSlide + 1).padStart(2, "0")} / {String(coverProducts.length).padStart(2, "0")}
               </span>
             </div>
 
@@ -335,6 +352,11 @@ const Home = () => {
             <div className="cover-price-row">
               <span className="cover-price">₹{activeCover.price}</span>
               {activeCover.mrp && <span className="cover-mrp">MRP ₹{activeCover.mrp}</span>}
+              {coverSavings > 0 && (
+                <span className="cover-savings-tag">
+                  Save ₹{coverSavings.toLocaleString("en-IN")}
+                </span>
+              )}
             </div>
 
             <div className="cover-action-group">

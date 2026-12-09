@@ -4,6 +4,7 @@ import API from "../api";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
+import { BrandPageBadge } from "../components/BrandCrest";
 import {
   FREE_SHIPPING_THRESHOLD,
   calculateCartTotals,
@@ -527,7 +528,7 @@ const Cart = () => {
               }
             },
 
-            theme: { color: "#5e0099" },
+            theme: { color: "#6D121F" },
           };
 
           new window.Razorpay(options).open();
@@ -548,6 +549,7 @@ const Cart = () => {
 
   return (
     <div className="cart-container">
+      <BrandPageBadge label="Sacred Devotional Store" />
       <h1 className="cart-title">Your Cart</h1>
 
       {/* Loading State */}

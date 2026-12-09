@@ -4,6 +4,7 @@ import "../styles/AdminDashboard.css";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import { STORE_CATEGORIES, formatCategoryLabel, getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
+import { BrandPageBadge } from "../components/BrandCrest";
 import { useNavigate } from "react-router-dom";
 
 const Admin = () => {
@@ -353,6 +354,7 @@ const Admin = () => {
     <div className="admin-dashboard">
       {/* HEADER */}
       <div className="admin-header">
+        <BrandPageBadge label="Storefront Admin" />
         <h1>Admin Storefront Dashboard</h1>
         <p>Manage all religious items catalog, prices, and stock inventory</p>
       </div>
