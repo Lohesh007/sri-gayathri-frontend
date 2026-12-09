@@ -1121,3 +1121,232 @@ test("Admin Homepage Management supports mode selection, product search/pick, ca
   fireEvent.click(within(resetDialog).getByRole("button", { name: "Restore Defaults" }));
   expect(await screen.findByText(/Homepage settings restored to defaults/i)).toBeInTheDocument();
 });
+
+test("Public HTML and manifest declare versioned Sri Gayathri favicon and PWA icon assets", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const pubDir = path.join(process.cwd(), "public");
+  const indexHtml = fs.readFileSync(path.join(pubDir, "index.html"), "utf8");
+  const manifest = JSON.parse(fs.readFileSync(path.join(pubDir, "manifest.json"), "utf8"));
+
+  expect(indexHtml).toMatch(/favicon-32x32\.png\?v=sgr/);
+  expect(indexHtml).toMatch(/favicon-16x16\.png\?v=sgr/);
+  expect(indexHtml).toMatch(/favicon\.png\?v=sgr/);
+  expect(indexHtml).toMatch(/favicon\.ico\?v=sgr/);
+  expect(indexHtml).toMatch(/apple-touch-icon\.png\?v=sgr/);
+  expect(indexHtml).toMatch(/manifest\.json\?v=sgr/);
+
+  expect(fs.existsSync(path.join(pubDir, "favicon.ico"))).toBe(true);
+  expect(fs.existsSync(path.join(pubDir, "favicon.png"))).toBe(true);
+  expect(fs.existsSync(path.join(pubDir, "favicon-32x32.png"))).toBe(true);
+  expect(fs.existsSync(path.join(pubDir, "favicon-16x16.png"))).toBe(true);
+  expect(fs.existsSync(path.join(pubDir, "apple-touch-icon.png"))).toBe(true);
+
+  const iconSrcs = manifest.icons.map((i) => i.src);
+  expect(iconSrcs.some((s) => s.startsWith("favicon-32x32.png?v=sgr"))).toBe(true);
+  expect(iconSrcs.some((s) => s.startsWith("favicon.png?v=sgr"))).toBe(true);
+});
+
+test("Home strictly renders manually curated New Arrivals and Popular Products in admin-selected order", async () => {
+  const manualNew = {
+    _id: "na_manual_1",
+    name: "Manual New Chalice",
+    category: "Others",
+    price: 640,
+    mrp: 750,
+    image: "https://example.com/chalice.jpg",
+  };
+  const manualPop = {
+    _id: "pop_manual_1",
+    name: "Manual Popular Rosary",
+    category: "Rosaries",
+    price: 220,
+    mrp: 280,
+    image: "https://example.com/manual-rosary.jpg",
+  };
+
+  API.get.mockImplementation((url) => {
+    if (url === "/homepage") {
+      return Promise.resolve({
+        data: {
+          settings: {
+            heroMode: "featured",
+            newArrivalsMode: "manual",
+            popularMode: "manual",
+          },
+          resolved: {
+            heroMode: "featured",
+            heroLabel: "Featured Product",
+            carouselEnabled: false,
+            heroSlides: [manualNew],
+            categories: [{ category: "Rosaries", visible: true, order: 0 }],
+            newArrivalsMode: "manual",
+            newArrivalsProducts: [manualNew],
+            popularMode: "manual",
+            popularProducts: [manualPop],
+          },
+        },
+      });
+    }
+    return Promise.resolve({ data: [] });
+  });
+
+  renderWithAppProviders(<Home />);
+
+  const newSection = await screen.findByLabelText("New Arrivals");
+  expect(within(newSection).getByRole("heading", { name: "Manual New Chalice" })).toBeInTheDocument();
+  expect(within(newSection).getAllByRole("article")).toHaveLength(1);
+
+  const popSection = screen.getByLabelText("Popular Devotional Items");
+  expect(within(popSection).getByRole("heading", { name: "Manual Popular Rosary" })).toBeInTheDocument();
+  expect(within(popSection).getAllByRole("article")).toHaveLength(1);
+});
+
+test("Admin Homepage Management curates, reorders, removes, and saves manual New Arrivals and Popular Products", async () => {
+  sessionStorage.setItem("token", "admin-tok-2");
+  const mockCats = [
+    { category: "Rosaries", visible: true, order: 0 },
+    { category: "Statues", visible: true, order: 1 },
+    { category: "Photos", visible: true, order: 2 },
+    { category: "Cross", visible: true, order: 3 },
+    { category: "Keychain", visible: true, order: 4 },
+    { category: "Others", visible: true, order: 5 },
+  ];
+  const pA = {
+    _id: "cur_a",
+    name: "Crystal Bead Rosary",
+    category: "Rosaries",
+    subcategory: "chain rosary",
+    price: 210,
+    mrp: 250,
+    stock: 10,
+    image: "https://example.com/a.jpg",
+  };
+  const pB = {
+    _id: "cur_b",
+    name: "Olive Cross Stand",
+    category: "Cross",
+    subcategory: "steel cross",
+    price: 390,
+    mrp: 450,
+    stock: 6,
+    image: "https://example.com/b.jpg",
+  };
+  const pC = {
+    _id: "cur_c",
+    name: "Velankanni Shrine Statue",
+    category: "Statues",
+    subcategory: "fibre statues",
+    price: 1200,
+    mrp: 1500,
+    stock: 4,
+    image: "https://example.com/c.jpg",
+  };
+
+  API.get.mockImplementation((url) => {
+    if (url === "/homepage/admin") {
+      return Promise.resolve({
+        data: {
+          settings: {
+            heroMode: "featured",
+            featuredProductId: pA._id,
+            heroLabel: "Featured Product",
+            carouselEnabled: true,
+            slideCount: 4,
+            categories: mockCats,
+            newArrivalsMode: "auto",
+            newArrivalsProductIds: [],
+            newArrivalsCount: 4,
+            popularMode: "auto",
+            popularProductIds: [],
+            popularCount: 4,
+          },
+          resolved: {
+            heroMode: "featured",
+            heroLabel: "Featured Product",
+            carouselEnabled: true,
+            heroSlides: [pA],
+            categories: mockCats,
+            newArrivalsMode: "auto",
+            newArrivalsProducts: [pC, pB],
+            newArrivalsMeta: { mode: "auto", message: "Sorted by real creation date." },
+            popularMode: "auto",
+            popularProducts: [pA],
+            popularSectionMeta: {
+              mode: "auto",
+              hasReliableSalesData: false,
+              message: "No eligible non-cancelled order sales data is available yet.",
+            },
+          },
+          products: [pA, pB, pC],
+        },
+      });
+    }
+    if (url === "/categories") {
+      return Promise.resolve({ data: { Rosaries: [], Statues: [], Photos: [], Cross: [], Keychain: [], Others: [] } });
+    }
+    return Promise.resolve({ data: [pA, pB, pC] });
+  });
+
+  API.put.mockImplementation((_url, body) =>
+    Promise.resolve({
+      data: {
+        message: "Homepage settings saved and published.",
+        settings: { ...body, updatedAt: "2026-12-09T08:00:00Z" },
+        resolved: {
+          heroMode: body.heroMode,
+          heroLabel: body.heroLabel,
+          carouselEnabled: body.carouselEnabled,
+          heroSlides: [pA],
+          categories: mockCats,
+          newArrivalsMode: body.newArrivalsMode,
+          newArrivalsProducts: [pB, pA],
+          popularMode: body.popularMode,
+          popularProducts: [pC],
+        },
+      },
+    })
+  );
+
+  renderWithAppProviders(<Admin />, {
+    authOverrides: { token: "admin-tok-2", user: { isAdmin: true, username: "Admin" } },
+  });
+
+  fireEvent.click(await screen.findByRole("tab", { name: "Homepage Management" }));
+  expect(await screen.findByRole("heading", { name: "4. New Arrivals Section" })).toBeInTheDocument();
+  expect(screen.getByText(/No eligible non-cancelled order sales data is available yet/i)).toBeInTheDocument();
+
+  const newArrivalsSection = screen.getByTestId("hm-section-newArrivals");
+  const popularSection = screen.getByTestId("hm-section-popular");
+
+  // Switch New Arrivals to manual, select pA then pB then pC, remove pC, move pB up -> [pB, pA]
+  fireEvent.click(within(newArrivalsSection).getByLabelText(/Manual Selection/i));
+  const naPicker = within(newArrivalsSection).getByRole("listbox");
+  fireEvent.click(within(naPicker).getByText("Crystal Bead Rosary"));
+  fireEvent.click(within(naPicker).getByText("Olive Cross Stand"));
+  fireEvent.click(within(naPicker).getByText("Velankanni Shrine Statue"));
+  fireEvent.click(
+    within(newArrivalsSection).getByRole("button", { name: /Remove Velankanni Shrine Statue/i })
+  );
+  fireEvent.click(
+    within(newArrivalsSection).getByRole("button", { name: /Move Olive Cross Stand up/i })
+  );
+
+  // Switch Popular Products to manual, select pC
+  fireEvent.click(within(popularSection).getByLabelText(/Manual Selection/i));
+  const popPicker = within(popularSection).getByRole("listbox");
+  fireEvent.click(within(popPicker).getByText("Velankanni Shrine Statue"));
+
+  fireEvent.click(screen.getByRole("button", { name: /Save & Publish/i }));
+  expect(await screen.findByText(/Homepage settings saved and published/i)).toBeInTheDocument();
+
+  expect(API.put).toHaveBeenCalledWith(
+    "/homepage/admin",
+    expect.objectContaining({
+      newArrivalsMode: "manual",
+      newArrivalsProductIds: ["cur_b", "cur_a"],
+      popularMode: "manual",
+      popularProductIds: ["cur_c"],
+    })
+  );
+});

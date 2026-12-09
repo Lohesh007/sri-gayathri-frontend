@@ -48,6 +48,60 @@ const pickDistinctUpToFour = (primaryPool, secondaryPool, excludeIds = new Set()
   return picked;
 };
 
+const MOCK_NEW_ARRIVALS = [
+  {
+    img: "https://res.cloudinary.com/dontth6xt/image/upload/v1796188226/yjuu4s0bquideopyckno.jpg",
+    name: "Sleeping joseph statue",
+    price: 350,
+    _id: "6b0fa843def372d2254160c8",
+  },
+  {
+    img: "https://res.cloudinary.com/dontth6xt/image/upload/v1790836986/tjuqos0vbp05ilfcgi7d.jpg",
+    name: "crystal stone steel cross",
+    price: 350,
+    _id: "6abe00fb4fa9600f854e91b7",
+  },
+  {
+    img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791440372/l8f6yfnnyy6xfppfvfgt.jpg",
+    name: "St.Antony Metallic print photo (15 * 11 inches)",
+    price: 380,
+    _id: "6ac735f5d5e5999623b137b1",
+  },
+  {
+    img: "https://res.cloudinary.com/dontth6xt/image/upload/v1796269959/sri-gayathri-products/tosz0mc1mmbxnxhf9unz.jpg",
+    name: "candle stand",
+    price: 900,
+    _id: "6b10e7885ebf097d012c911a",
+  },
+];
+
+const MOCK_POPULAR = [
+  {
+    img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791439939/mpbsnlol1uf78q6r7kun.jpg",
+    name: "Our lady of Velankanni Statue 8'' inches",
+    price: 750,
+    _id: "6ac73444d5e5999623b137a2",
+  },
+  {
+    img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791785815/qeob9hyphglc4mgar6l4.jpg",
+    name: "Green bead hand bracelet",
+    price: 40,
+    _id: "6acc7b59d5e5999623b13882",
+  },
+  {
+    img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791788942/xkzlc5yjkwdsps7jumsx.jpg",
+    name: "Metal cross keychain",
+    price: 80,
+    _id: "6acc879088cf46b88c4ac824",
+  },
+  {
+    img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791440271/m5v2y5zsnxp5zhlx1inh.jpg",
+    name: "Holy family metallic print photo(15 * 11 inches)",
+    price: 380,
+    _id: "6ac73590d5e5999623b137ac",
+  },
+];
+
 const Home = () => {
   const navigate = useNavigate();
   const { products } = useCatalog();
@@ -106,61 +160,6 @@ const Home = () => {
     }
     return DEFAULT_HOMEPAGE_CATEGORIES.filter((c) => c.visible).map(resolveCategoryDisplay);
   }, [homepageResolved]);
-
-  // Category-matched store fallbacks while catalog is loading or unavailable
-  const mockNewArrivals = [
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1796188226/yjuu4s0bquideopyckno.jpg",
-      name: "Sleeping joseph statue",
-      price: 350,
-      _id: "6b0fa843def372d2254160c8",
-    },
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1790836986/tjuqos0vbp05ilfcgi7d.jpg",
-      name: "crystal stone steel cross",
-      price: 350,
-      _id: "6abe00fb4fa9600f854e91b7",
-    },
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791440372/l8f6yfnnyy6xfppfvfgt.jpg",
-      name: "St.Antony Metallic print photo (15 * 11 inches)",
-      price: 380,
-      _id: "6ac735f5d5e5999623b137b1",
-    },
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1796269959/sri-gayathri-products/tosz0mc1mmbxnxhf9unz.jpg",
-      name: "candle stand",
-      price: 900,
-      _id: "6b10e7885ebf097d012c911a",
-    },
-  ];
-
-  const mockPopular = [
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791439939/mpbsnlol1uf78q6r7kun.jpg",
-      name: "Our lady of Velankanni Statue 8'' inches",
-      price: 750,
-      _id: "6ac73444d5e5999623b137a2",
-    },
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791785815/qeob9hyphglc4mgar6l4.jpg",
-      name: "Green bead hand bracelet",
-      price: 40,
-      _id: "6acc7b59d5e5999623b13882",
-    },
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791788942/xkzlc5yjkwdsps7jumsx.jpg",
-      name: "Metal cross keychain",
-      price: 80,
-      _id: "6acc879088cf46b88c4ac824",
-    },
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791440271/m5v2y5zsnxp5zhlx1inh.jpg",
-      name: "Holy family metallic print photo(15 * 11 inches)",
-      price: 380,
-      _id: "6ac73590d5e5999623b137ac",
-    },
-  ];
 
   const validCatalogProducts = useMemo(() => {
     if (!Array.isArray(products) || products.length === 0) return [];
@@ -225,6 +224,30 @@ const Home = () => {
       popularProducts: curatedPopular,
     };
   }, [validCatalogProducts]);
+
+  const resolvedNewArrivalsList = useMemo(() => {
+    if (homepageResolved && Array.isArray(homepageResolved.newArrivalsProducts)) {
+      if (homepageResolved.newArrivalsMode === "manual") {
+        return homepageResolved.newArrivalsProducts;
+      }
+      if (homepageResolved.newArrivalsProducts.length > 0) {
+        return homepageResolved.newArrivalsProducts;
+      }
+    }
+    return newArrivals.length > 0 ? newArrivals : MOCK_NEW_ARRIVALS;
+  }, [homepageResolved, newArrivals]);
+
+  const resolvedPopularList = useMemo(() => {
+    if (homepageResolved && Array.isArray(homepageResolved.popularProducts)) {
+      if (homepageResolved.popularMode === "manual") {
+        return homepageResolved.popularProducts;
+      }
+      if (homepageResolved.popularProducts.length > 0) {
+        return homepageResolved.popularProducts;
+      }
+    }
+    return popularProducts.length > 0 ? popularProducts : MOCK_POPULAR;
+  }, [homepageResolved, popularProducts]);
 
   const handleTouchStart = (e) => {
     setTouchStart(e.targetTouches[0].clientX);
@@ -420,7 +443,7 @@ const Home = () => {
           New Arrivals
         </h2>
         <div className="product-grid">
-          {(newArrivals.length > 0 ? newArrivals : mockNewArrivals).map((p, i) => (
+          {resolvedNewArrivalsList.map((p, i) => (
             <article className="product-card" key={p._id || i}>
               <Link to={getProductRoute(p)} className="home-product-link">
                 <div className="home-product-img-frame">
@@ -452,7 +475,7 @@ const Home = () => {
           Popular Devotional Items
         </h2>
         <div className="product-grid">
-          {(popularProducts.length > 0 ? popularProducts : mockPopular).map((p, i) => (
+          {resolvedPopularList.map((p, i) => (
             <article className="product-card" key={p._id || i}>
               <Link to={getProductRoute(p)} className="home-product-link">
                 <div className="home-product-img-frame">

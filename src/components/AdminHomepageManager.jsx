@@ -10,6 +10,259 @@ import {
   resolveCategoryDisplay,
 } from "../utils/homepageDefaults";
 
+const SECTION_ID_MAX = 12;
+
+function ProductSectionCurator({
+  sectionKey,
+  heading,
+  autoTitle,
+  autoDescription,
+  manualTitle,
+  manualDescription,
+  mode,
+  onModeChange,
+  count,
+  onCountChange,
+  selectedIds,
+  onAddProduct,
+  onRemoveProduct,
+  onMoveProduct,
+  catalogProducts,
+  resolvedItems,
+  sectionMeta,
+}) {
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const catalogById = useMemo(() => {
+    const map = new Map();
+    for (const p of catalogProducts) {
+      map.set(String(p._id), p);
+    }
+    return map;
+  }, [catalogProducts]);
+
+  const selectedProducts = useMemo(
+    () => selectedIds.map((id) => catalogById.get(String(id))).filter(Boolean),
+    [selectedIds, catalogById]
+  );
+
+  const selectedSet = useMemo(
+    () => new Set(selectedIds.map((id) => String(id))),
+    [selectedIds]
+  );
+
+  const searchResults = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return catalogProducts;
+    return catalogProducts.filter(
+      (p) =>
+        p.name?.toLowerCase().includes(q) ||
+        p.category?.toLowerCase().includes(q) ||
+        p.subcategory?.toLowerCase().includes(q)
+    );
+  }, [catalogProducts, searchTerm]);
+
+  return (
+    <div className="hm-card" data-testid={`hm-section-${sectionKey}`}>
+      <h3>{heading}</h3>
+
+      <div className="hm-mode-list" role="radiogroup" aria-label={`${heading} mode`}>
+        <label className={`hm-mode-option ${mode === "auto" ? "selected" : ""}`}>
+          <input
+            type="radio"
+            name={`${sectionKey}Mode`}
+            value="auto"
+            checked={mode === "auto"}
+            onChange={() => onModeChange("auto")}
+          />
+          <div>
+            <strong>{autoTitle}</strong>
+            <p>{autoDescription}</p>
+          </div>
+        </label>
+
+        <label className={`hm-mode-option ${mode === "manual" ? "selected" : ""}`}>
+          <input
+            type="radio"
+            name={`${sectionKey}Mode`}
+            value="manual"
+            checked={mode === "manual"}
+            onChange={() => onModeChange("manual")}
+          />
+          <div>
+            <strong>{manualTitle}</strong>
+            <p>{manualDescription}</p>
+          </div>
+        </label>
+      </div>
+
+      {sectionMeta?.message && (
+        <div className="hm-info-notice">
+          <strong>Listing Status:</strong> {sectionMeta.message}
+        </div>
+      )}
+
+      {mode === "auto" ? (
+        <div className="hm-section-auto-box">
+          <div className="admin-form-field hm-slide-count-field">
+            <label className="admin-field-label" htmlFor={`hm-${sectionKey}-count`}>
+              Items Shown (Auto)
+            </label>
+            <input
+              id={`hm-${sectionKey}-count`}
+              type="number"
+              min={1}
+              max={SECTION_ID_MAX}
+              value={count}
+              onChange={(e) =>
+                onCountChange(Math.max(1, Math.min(SECTION_ID_MAX, Number(e.target.value) || 1)))
+              }
+            />
+          </div>
+
+          <div className="hm-current-listing">
+            <span className="admin-field-label">
+              Current Listing ({Array.isArray(resolvedItems) ? resolvedItems.length : 0})
+            </span>
+            {Array.isArray(resolvedItems) && resolvedItems.length > 0 ? (
+              <div className="hm-curated-list">
+                {resolvedItems.map((item, idx) => (
+                  <div className="hm-curated-row" key={item._id || idx}>
+                    <span className="hm-rank-badge">#{idx + 1}</span>
+                    <img
+                      src={getSafeImageSrc(item.image)}
+                      alt={item.name}
+                      onError={handleImageFallback}
+                    />
+                    <div className="hm-product-pick-meta">
+                      <span className="hm-pick-name">{item.name}</span>
+                      <span className="hm-pick-sub">
+                        ₹{item.price} · {item.category}
+                        {item.salesBacked === true ? " · Sales-backed" : ""}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="hm-helper-note">No active items resolved yet for this section.</p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="hm-product-picker">
+          <div className="hm-curated-header">
+            <span className="admin-field-label">
+              Selected Listing ({selectedProducts.length} / {SECTION_ID_MAX})
+            </span>
+          </div>
+
+          {selectedProducts.length === 0 ? (
+            <p className="hm-helper-note">
+              No products selected yet. Add products from the catalog list below — only selected
+              products appear in manual mode.
+            </p>
+          ) : (
+            <div className="hm-curated-list" aria-label={`${heading} selected products`}>
+              {selectedProducts.map((product, idx) => (
+                <div className="hm-curated-row" key={product._id}>
+                  <span className="hm-rank-badge">#{idx + 1}</span>
+                  <img
+                    src={getSafeImageSrc(product.image)}
+                    alt={product.name}
+                    onError={handleImageFallback}
+                  />
+                  <div className="hm-product-pick-meta">
+                    <span className="hm-pick-name">{product.name}</span>
+                    <span className="hm-pick-sub">
+                      ₹{product.price} · {product.category}
+                    </span>
+                  </div>
+                  <div className="hm-cat-order-actions">
+                    <button
+                      type="button"
+                      className="hm-order-btn"
+                      onClick={() => onMoveProduct(idx, -1)}
+                      disabled={idx === 0}
+                      aria-label={`Move ${product.name} up in ${heading}`}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="hm-order-btn"
+                      onClick={() => onMoveProduct(idx, 1)}
+                      disabled={idx === selectedProducts.length - 1}
+                      aria-label={`Move ${product.name} down in ${heading}`}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="hm-clear-pick-btn"
+                      onClick={() => onRemoveProduct(product._id)}
+                      aria-label={`Remove ${product.name} from ${heading}`}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <label className="admin-field-label" htmlFor={`hm-${sectionKey}-search`}>
+            Add Product to {heading.replace(/^\d+\.\s*/, "")}
+          </label>
+          <input
+            id={`hm-${sectionKey}-search`}
+            type="search"
+            className="hm-search-input"
+            placeholder="Search active products by name or category..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+
+          <div className="hm-product-list" role="listbox" aria-label={`${heading} catalog picker`}>
+            {searchResults.length === 0 ? (
+              <p className="hm-empty-products">No matching active products found.</p>
+            ) : (
+              searchResults.slice(0, 40).map((product) => {
+                const isSelected = selectedSet.has(String(product._id));
+                const atLimit = selectedIds.length >= SECTION_ID_MAX;
+                return (
+                  <button
+                    key={product._id}
+                    type="button"
+                    className={`hm-product-pick-row ${isSelected ? "active" : ""}`}
+                    onClick={() =>
+                      isSelected ? onRemoveProduct(product._id) : onAddProduct(product._id)
+                    }
+                    disabled={!isSelected && atLimit}
+                  >
+                    <img
+                      src={getSafeImageSrc(product.image)}
+                      alt={product.name}
+                      onError={handleImageFallback}
+                    />
+                    <div className="hm-product-pick-meta">
+                      <span className="hm-pick-name">{product.name}</span>
+                      <span className="hm-pick-sub">
+                        ₹{product.price} · {product.category}
+                      </span>
+                    </div>
+                    <span className="hm-pick-tag">{isSelected ? "Selected ✓" : "Add"}</span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AdminHomepageManager() {
   const { showAlert, showConfirm } = useContext(ModalContext);
 
@@ -24,6 +277,14 @@ export default function AdminHomepageManager() {
   const [carouselEnabled, setCarouselEnabled] = useState(true);
   const [slideCount, setSlideCount] = useState(6);
   const [categories, setCategories] = useState(DEFAULT_HOMEPAGE_CATEGORIES);
+
+  const [newArrivalsMode, setNewArrivalsMode] = useState("auto");
+  const [newArrivalsProductIds, setNewArrivalsProductIds] = useState([]);
+  const [newArrivalsCount, setNewArrivalsCount] = useState(4);
+
+  const [popularMode, setPopularMode] = useState("auto");
+  const [popularProductIds, setPopularProductIds] = useState([]);
+  const [popularCount, setPopularCount] = useState(4);
 
   const [publishedInfo, setPublishedInfo] = useState({ updatedAt: null, popularityMeta: null });
   const [previewData, setPreviewData] = useState(null);
@@ -42,6 +303,16 @@ export default function AdminHomepageManager() {
           ? settings.categories
           : DEFAULT_HOMEPAGE_CATEGORIES
       );
+      setNewArrivalsMode(settings.newArrivalsMode === "manual" ? "manual" : "auto");
+      setNewArrivalsProductIds(
+        Array.isArray(settings.newArrivalsProductIds) ? settings.newArrivalsProductIds : []
+      );
+      setNewArrivalsCount(Number(settings.newArrivalsCount) || 4);
+      setPopularMode(settings.popularMode === "manual" ? "manual" : "auto");
+      setPopularProductIds(
+        Array.isArray(settings.popularProductIds) ? settings.popularProductIds : []
+      );
+      setPopularCount(Number(settings.popularCount) || 4);
       setPublishedInfo({
         updatedAt: settings.updatedAt || null,
         popularityMeta: resolved?.popularityMeta || null,
@@ -120,6 +391,30 @@ export default function AdminHomepageManager() {
     });
   };
 
+  const addProductToList = (setter) => (productId) => {
+    const idStr = String(productId);
+    setter((prev) => {
+      if (prev.includes(idStr) || prev.length >= SECTION_ID_MAX) return prev;
+      return [...prev, idStr];
+    });
+  };
+
+  const removeProductFromList = (setter) => (productId) => {
+    const idStr = String(productId);
+    setter((prev) => prev.filter((id) => String(id) !== idStr));
+  };
+
+  const moveProductInList = (setter) => (index, direction) => {
+    setter((prev) => {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(targetIndex, 0, moved);
+      return next;
+    });
+  };
+
   const buildPayload = () => ({
     heroMode,
     featuredProductId: featuredProductId || null,
@@ -131,6 +426,12 @@ export default function AdminHomepageManager() {
       visible: Boolean(cat.visible),
       order: idx,
     })),
+    newArrivalsMode,
+    newArrivalsProductIds,
+    newArrivalsCount: Number(newArrivalsCount),
+    popularMode,
+    popularProductIds,
+    popularCount: Number(popularCount),
   });
 
   const handlePreview = async () => {
@@ -440,6 +741,54 @@ export default function AdminHomepageManager() {
             </div>
           </div>
 
+          {/* NEW ARRIVALS SECTION CURATION */}
+          <ProductSectionCurator
+            sectionKey="newArrivals"
+            heading="4. New Arrivals Section"
+            autoTitle="Automatic (Creation Date)"
+            autoDescription="Displays recently added active products sorted strictly by actual product creation date."
+            manualTitle="Manual Selection"
+            manualDescription="Display only the selected active products in your exact chosen order."
+            mode={newArrivalsMode}
+            onModeChange={(nextMode) => {
+              setNewArrivalsMode(nextMode);
+              setValidationError("");
+            }}
+            count={newArrivalsCount}
+            onCountChange={setNewArrivalsCount}
+            selectedIds={newArrivalsProductIds}
+            onAddProduct={addProductToList(setNewArrivalsProductIds)}
+            onRemoveProduct={removeProductFromList(setNewArrivalsProductIds)}
+            onMoveProduct={moveProductInList(setNewArrivalsProductIds)}
+            catalogProducts={catalogProducts}
+            resolvedItems={previewData?.newArrivalsProducts || []}
+            sectionMeta={previewData?.newArrivalsMeta || null}
+          />
+
+          {/* POPULAR PRODUCTS SECTION CURATION */}
+          <ProductSectionCurator
+            sectionKey="popular"
+            heading="5. Popular Products Section"
+            autoTitle="Automatic (Genuine Sales Data)"
+            autoDescription="Ranks products using eligible completed orders (excluding cancelled, unpaid, failed, and fully refunded orders)."
+            manualTitle="Manual Selection"
+            manualDescription="Display only the selected active products in your exact chosen order."
+            mode={popularMode}
+            onModeChange={(nextMode) => {
+              setPopularMode(nextMode);
+              setValidationError("");
+            }}
+            count={popularCount}
+            onCountChange={setPopularCount}
+            selectedIds={popularProductIds}
+            onAddProduct={addProductToList(setPopularProductIds)}
+            onRemoveProduct={removeProductFromList(setPopularProductIds)}
+            onMoveProduct={moveProductInList(setPopularProductIds)}
+            catalogProducts={catalogProducts}
+            resolvedItems={previewData?.popularProducts || []}
+            sectionMeta={previewData?.popularSectionMeta || null}
+          />
+
           {/* WORKFLOW ACTIONS */}
           <div className="hm-actions-bar">
             <button
@@ -567,6 +916,44 @@ export default function AdminHomepageManager() {
                   </div>
                 );
               })}
+            </div>
+
+            <div className="hm-preview-section-block">
+              <h4 className="hm-preview-cats-heading">
+                New Arrivals ({previewData?.newArrivalsProducts?.length || 0} ·{" "}
+                {previewData?.newArrivalsMode || newArrivalsMode})
+              </h4>
+              <div className="hm-preview-product-strip">
+                {(previewData?.newArrivalsProducts || []).map((item) => (
+                  <div className="hm-preview-mini-product" key={`prev-na-${item._id}`}>
+                    <img
+                      src={getSafeImageSrc(item.image)}
+                      alt={item.name}
+                      onError={handleImageFallback}
+                    />
+                    <span>{item.name}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="hm-preview-section-block">
+              <h4 className="hm-preview-cats-heading">
+                Popular Products ({previewData?.popularProducts?.length || 0} ·{" "}
+                {previewData?.popularMode || popularMode})
+              </h4>
+              <div className="hm-preview-product-strip">
+                {(previewData?.popularProducts || []).map((item) => (
+                  <div className="hm-preview-mini-product" key={`prev-pop-${item._id}`}>
+                    <img
+                      src={getSafeImageSrc(item.image)}
+                      alt={item.name}
+                      onError={handleImageFallback}
+                    />
+                    <span>{item.name}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
