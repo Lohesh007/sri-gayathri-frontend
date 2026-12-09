@@ -187,17 +187,18 @@
   padding: 14px;
   border-radius: var(--radius-md);
   text-align: left;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease;
   border: 1px solid var(--color-border-subtle);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-maroon-card);
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
 .product-card:hover {
-  border-color: var(--color-brand-gold);
-  box-shadow: var(--shadow-md);
+  transform: translateY(-4px);
+  border-color: rgba(109, 18, 31, 0.28);
+  box-shadow: var(--shadow-maroon-hover);
 }
 
 .product-card-media-link {

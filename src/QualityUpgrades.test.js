@@ -17,6 +17,7 @@ import AdminOrders from "./pages/AdminOrders";
 import Footer from "./components/Footer";
 import Login from "./pages/Login";
 import About from "./pages/About";
+import Admin from "./pages/Admin";
 
 jest.mock("react-router-dom", () => {
   if (!global.TextEncoder) {
@@ -889,4 +890,234 @@ test("Redesigned homepage hero and core branded surfaces display finalized logo 
   expect(
     screen.getByRole("img", { name: /Sri Gayathri Religious.*official logo/i })
   ).toBeInTheDocument();
+});
+
+test("Home applies backend homepage configuration for hero mode, carousel toggle, and category ordering/visibility", async () => {
+  API.get.mockImplementation((url) => {
+    if (url === "/homepage") {
+      return Promise.resolve({
+        data: {
+          settings: { heroMode: "popular", carouselEnabled: false },
+          resolved: {
+            heroMode: "popular",
+            heroLabel: "Popular Product",
+            carouselEnabled: false,
+            slideCount: 3,
+            heroSlides: [
+              {
+                _id: "prod_pop_1",
+                name: "Hand Rosary Beads",
+                category: "Rosaries",
+                subcategory: "chain rosary",
+                price: 150,
+                mrp: 200,
+                image: "https://example.com/rosary.jpg",
+                description: "A symbol of faith and prayer handcrafted in Velankanni.",
+              },
+            ],
+            categories: [
+              { category: "Cross", visible: true, order: 0 },
+              { category: "Rosaries", visible: true, order: 1 },
+            ],
+            popularityMeta: { hasReliableSalesData: true, eligibleOrderCount: 4, fallbackUsed: false },
+          },
+        },
+      });
+    }
+    return Promise.resolve({ data: [] });
+  });
+
+  renderWithAppProviders(<Home />);
+
+  expect(await screen.findByText("Popular Product")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Hand Rosary Beads" })).toBeInTheDocument();
+  expect(screen.getByText(/symbol of faith/i)).toBeInTheDocument();
+  expect(screen.getByText("Save ₹50")).toBeInTheDocument();
+  // Carousel controls hidden when carouselEnabled is false
+  expect(screen.queryByRole("button", { name: "Next featured item" })).not.toBeInTheDocument();
+
+  // Only visible categories rendered in configured order cleanly
+  const catHeadingLinks = screen.getAllByRole("link").filter((el) =>
+    (el.getAttribute("href") || "").startsWith("/products?category=")
+  );
+  expect(catHeadingLinks.map((a) => a.getAttribute("href"))).toEqual([
+    "/products?category=Cross",
+    "/products?category=Rosaries",
+  ]);
+  expect(screen.queryByRole("heading", { name: "Statues" })).not.toBeInTheDocument();
+});
+
+test("Admin Homepage Management supports mode selection, product search/pick, category ordering, preview, publish, and defaults reset", async () => {
+  sessionStorage.setItem("token", "admin-tok");
+  const mockCats = [
+    { category: "Rosaries", visible: true, order: 0 },
+    { category: "Statues", visible: true, order: 1 },
+    { category: "Photos", visible: true, order: 2 },
+    { category: "Cross", visible: true, order: 3 },
+    { category: "Keychain", visible: true, order: 4 },
+    { category: "Others", visible: true, order: 5 },
+    { category: "Lights", visible: false, order: 6 },
+    { category: "Bangles", visible: false, order: 7 },
+    { category: "Chains", visible: false, order: 8 },
+  ];
+  const pOne = {
+    _id: "p_one_1",
+    name: "Velankanni Rosary",
+    category: "Rosaries",
+    subcategory: "wood rosary",
+    price: 180,
+    mrp: 240,
+    stock: 15,
+    image: "https://example.com/r.jpg",
+    description: "Wood bead rosary",
+  };
+  const pTwo = {
+    _id: "p_two_2",
+    name: "Holy Cross",
+    category: "Cross",
+    subcategory: "steel cross",
+    price: 320,
+    mrp: 400,
+    stock: 8,
+    image: "https://example.com/c.jpg",
+    description: "Steel altar cross",
+  };
+
+  API.get.mockImplementation((url) => {
+    if (url === "/homepage/admin") {
+      return Promise.resolve({
+        data: {
+          settings: {
+            heroMode: "featured",
+            featuredProductId: pOne._id,
+            heroLabel: "Featured Product",
+            carouselEnabled: true,
+            slideCount: 4,
+            categories: mockCats,
+          },
+          resolved: {
+            heroMode: "featured",
+            heroLabel: "Featured Product",
+            carouselEnabled: true,
+            heroSlides: [pOne, pTwo],
+            categories: mockCats.filter((c) => c.visible),
+            popularityMeta: { hasReliableSalesData: false, message: "No eligible non-cancelled order sales data yet." },
+          },
+          products: [pOne, pTwo],
+        },
+      });
+    }
+    if (url === "/categories") {
+      return Promise.resolve({ data: { Rosaries: [], Statues: [], Photos: [], Cross: [], Keychain: [], Others: [], Lights: [], Bangles: [], Chains: [] } });
+    }
+    return Promise.resolve({ data: [pOne, pTwo] });
+  });
+
+  API.post.mockImplementation((url, body) => {
+    if (url === "/homepage/admin/preview") {
+      return Promise.resolve({
+        data: {
+          resolved: {
+            heroMode: body.heroMode,
+            heroLabel: body.heroLabel,
+            carouselEnabled: body.carouselEnabled,
+            heroSlides: [pTwo],
+            categories: (body.categories || mockCats).filter((c) => c.visible),
+            popularityMeta: { hasReliableSalesData: false, message: "No eligible non-cancelled order sales data yet." },
+          },
+        },
+      });
+    }
+    if (url === "/homepage/admin/reset") {
+      return Promise.resolve({
+        data: {
+          message: "Homepage settings restored to defaults.",
+          settings: {
+            heroMode: "featured",
+            featuredProductId: null,
+            heroLabel: "Featured Product",
+            carouselEnabled: true,
+            slideCount: 6,
+            categories: mockCats,
+          },
+          resolved: {
+            heroMode: "featured",
+            heroLabel: "Featured Product",
+            carouselEnabled: true,
+            heroSlides: [pOne],
+            categories: mockCats.filter((c) => c.visible),
+          },
+        },
+      });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  API.put.mockImplementation((url, body) => {
+    if (url === "/homepage/admin") {
+      return Promise.resolve({
+        data: {
+          message: "Homepage settings saved and published.",
+          settings: { ...body, updatedAt: "2026-12-09T06:00:00Z" },
+          resolved: {
+            heroMode: body.heroMode,
+            heroLabel: body.heroLabel,
+            carouselEnabled: body.carouselEnabled,
+            heroSlides: [pTwo],
+            categories: (body.categories || mockCats).filter((c) => c.visible),
+          },
+        },
+      });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  renderWithAppProviders(<Admin />, {
+    authOverrides: { token: "admin-tok", user: { isAdmin: true, username: "Admin" } },
+  });
+
+  const hmTab = await screen.findByRole("tab", { name: "Homepage Management" });
+  fireEvent.click(hmTab);
+
+  expect(await screen.findByRole("heading", { name: "Homepage Management" })).toBeInTheDocument();
+
+  // Search and pick second product
+  const searchBox = screen.getByPlaceholderText(/Search active products/i);
+  fireEvent.change(searchBox, { target: { value: "Holy Cross" } });
+  const crossOption = screen.getByRole("option", { name: /Holy Cross/i });
+  fireEvent.click(crossOption);
+
+  // Move Statues up, toggle Statues visibility off, click Preview Changes
+  fireEvent.click(screen.getByRole("button", { name: "Move Statues up" }));
+  fireEvent.click(screen.getByLabelText("Show Statues on homepage"));
+  fireEvent.click(screen.getByRole("button", { name: /Preview Changes/i }));
+
+  expect(await screen.findByText(/Visible Categories \(5\)/i)).toBeInTheDocument();
+  expect(API.post).toHaveBeenCalledWith(
+    "/homepage/admin/preview",
+    expect.objectContaining({
+      heroMode: "featured",
+      featuredProductId: "p_two_2",
+    })
+  );
+
+  // Save & Publish
+  fireEvent.click(screen.getByRole("button", { name: /Save & Publish/i }));
+  expect(await screen.findByText(/Homepage settings saved and published/i)).toBeInTheDocument();
+  expect(API.put).toHaveBeenCalledWith(
+    "/homepage/admin",
+    expect.objectContaining({
+      featuredProductId: "p_two_2",
+      categories: expect.arrayContaining([
+        expect.objectContaining({ category: "Statues", visible: false, order: 0 }),
+      ]),
+    })
+  );
+
+  // Close modal and trigger Restore Defaults
+  fireEvent.click(screen.getByRole("button", { name: "OK" }));
+  fireEvent.click(screen.getByRole("button", { name: /Restore Defaults/i }));
+  const resetDialog = await screen.findByRole("dialog");
+  fireEvent.click(within(resetDialog).getByRole("button", { name: "Restore Defaults" }));
+  expect(await screen.findByText(/Homepage settings restored to defaults/i)).toBeInTheDocument();
 });

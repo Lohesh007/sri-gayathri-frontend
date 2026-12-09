@@ -1,17 +1,20 @@
 // src/pages/Home.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import API from "../api";
 import { useCatalog } from "../context/CatalogContext";
 import { STORE_NAME, getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
 import { SparkleCrossIcon } from "../components/Icons";
+import {
+  DEFAULT_HOMEPAGE_CATEGORIES,
+  FALLBACK_HERO_SLIDES,
+  parsePriceValue,
+  getHeroShortDescription,
+  resolveCategoryDisplay,
+} from "../utils/homepageDefaults";
 import "../styles/Home.css";
 
 import fullLogo from "../assets/logo-full.jpg";
-
-const parsePriceValue = (value) => {
-  const num = Number(String(value ?? "").replace(/,/g, "").trim());
-  return Number.isFinite(num) ? num : 0;
-};
 
 const TEST_PRODUCT_PATTERN = /^test(\s+product)?$/i;
 
@@ -49,62 +52,60 @@ const Home = () => {
   const navigate = useNavigate();
   const { products } = useCatalog();
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [homepageResolved, setHomepageResolved] = useState(null);
 
   // Touch swipe state for mobile cover carousel
   const [touchStart, setTouchStart] = useState(0);
   const [touchEnd, setTouchEnd] = useState(0);
 
-  // Featured cover carousel items
-  const coverProducts = [
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791439735/fu7etcqbwf0hjewkhowz.jpg",
-      name: "Our Lady of Velankanni Statue (30 Inches)",
-      price: "7,500",
-      mrp: "8,500",
-      badge: "30 Inch Fibre Statue",
-      _id: "6ac73378d5e5999623b13798",
-    },
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791439845/fumps9plzpepjwh9vusk.jpg",
-      name: "Our Lady of Velankanni Statue (24 Inches)",
-      price: "5,500",
-      mrp: "6,200",
-      badge: "24 Inch Radium Statue",
-      _id: "6ac733e6d5e5999623b1379d",
-    },
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1790836812/oect0gsmzmlehgysknz1.png",
-      name: "Holy Family Statue (16 Inches)",
-      price: "2,400",
-      mrp: "2,900",
-      badge: "White Holy Family",
-      _id: "6abe004d4fa9600f854e9153",
-    },
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1790836774/vlokcmeyjj3au3sgucwl.png",
-      name: "Sacred Heart of Jesus Statue (12 Inches)",
-      price: "1,200",
-      mrp: "1,500",
-      badge: "12 Inch Statue",
-      _id: "6abe00274fa9600f854e9145",
-    },
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1790842066/qiuaepy4kg8cqympd7n7.jpg",
-      name: "Navy Blue Glossy Finish Chain Rosary",
-      price: "250",
-      mrp: "350",
-      badge: "Chain Rosary",
-      _id: "6abe14d3d5e5999623b13532",
-    },
-    {
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1791272632/updljenhl9jtonnmel6x.jpg",
-      name: "Double-Side Car Stand (Umbrella Type)",
-      price: "300",
-      mrp: "380",
-      badge: "Car Stand",
-      _id: "6ac4a6bdd5e5999623b136ec",
-    },
-  ];
+  // Fetch admin-managed public homepage configuration cleanly on mount
+  useEffect(() => {
+    let active = true;
+    API.get("/homepage")
+      .then((res) => {
+        if (!active) return;
+        const resolved = res?.data?.resolved;
+        if (resolved && typeof resolved === "object") {
+          setHomepageResolved(resolved);
+          setCurrentSlide(0);
+        }
+      })
+      .catch(() => {
+        // Silently preserve storefront fallback slides & categories when offline/test-mocked
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const coverProducts = useMemo(() => {
+    if (Array.isArray(homepageResolved?.heroSlides) && homepageResolved.heroSlides.length > 0) {
+      return homepageResolved.heroSlides.map((slide) => ({
+        ...slide,
+        img: slide.image || slide.img,
+        badge: slide.subcategory || slide.category || "Devotional",
+      }));
+    }
+    return FALLBACK_HERO_SLIDES.map((slide) => ({
+      ...slide,
+      img: slide.image || slide.img,
+      badge: slide.subcategory || slide.category || "Devotional",
+    }));
+  }, [homepageResolved]);
+
+  const carouselEnabled =
+    homepageResolved?.carouselEnabled !== undefined
+      ? Boolean(homepageResolved.carouselEnabled) && coverProducts.length > 1
+      : coverProducts.length > 1;
+
+  const heroBadgeLabel = homepageResolved?.heroLabel || "Featured Product";
+
+  const categoriesList = useMemo(() => {
+    if (Array.isArray(homepageResolved?.categories)) {
+      return homepageResolved.categories.map(resolveCategoryDisplay);
+    }
+    return DEFAULT_HOMEPAGE_CATEGORIES.filter((c) => c.visible).map(resolveCategoryDisplay);
+  }, [homepageResolved]);
 
   // Category-matched store fallbacks while catalog is loading or unavailable
   const mockNewArrivals = [
@@ -175,55 +176,9 @@ const Home = () => {
     return valid;
   }, [products]);
 
-  // All 6 categories preserve original /category-images/* assets intact; only Others uses an updated catalog photo.
-  const categoriesList = [
-    {
-      name: "Rosaries",
-      icon: "✦",
-      desc: "Thread, wood, 10 bead & chain rosaries",
-      img: "/category-images/rosary.jpg",
-      objectPosition: "50% 52%",
-    },
-    {
-      name: "Statues",
-      icon: "✝",
-      desc: "Ceramic, fibre, PoP & radium statues",
-      img: "/category-images/statues.webp",
-      objectPosition: "50% 24%",
-    },
-    {
-      name: "Photos",
-      icon: "◈",
-      desc: "Framed wall photos & holy pictures",
-      img: "/category-images/photo.webp",
-      objectPosition: "50% 10%",
-    },
-    {
-      name: "Cross",
-      icon: "✚",
-      desc: "Altar standing and wall crucifixes",
-      img: "/category-images/cross.jpg",
-      objectPosition: "50% 50%",
-    },
-    {
-      name: "Keychain",
-      icon: "◉",
-      desc: "Devotional keychains & holy pendants",
-      img: "/category-images/keychain.webp",
-      objectPosition: "50% 50%",
-    },
-    {
-      name: "Others",
-      icon: "◆",
-      desc: "Car stands, candle stands, prayer books & gifts",
-      img: "https://res.cloudinary.com/dontth6xt/image/upload/v1796269959/sri-gayathri-products/tosz0mc1mmbxnxhf9unz.jpg",
-      objectPosition: "50% 50%",
-    },
-  ];
-
-  // Auto-advance cover slide unless reduced motion is enabled
+  // Auto-advance cover slide only when carousel is enabled cleanly without reduced motion
   useEffect(() => {
-    if (coverProducts.length === 0) return;
+    if (!carouselEnabled) return;
     const prefersReducedMotion =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -233,7 +188,7 @@ const Home = () => {
       setCurrentSlide((prev) => (prev + 1) % coverProducts.length);
     }, 5000);
     return () => clearInterval(timer);
-  }, [coverProducts.length]);
+  }, [carouselEnabled, coverProducts.length]);
 
   const { newArrivals, popularProducts } = useMemo(() => {
     if (validCatalogProducts.length === 0) {
@@ -293,37 +248,43 @@ const Home = () => {
 
   const getProductRoute = (p) => (p?._id ? `/product/${p._id}` : "/products");
 
-  const activeCover = coverProducts[currentSlide];
-  const activePriceNum = parsePriceValue(activeCover.price);
-  const activeMrpNum = parsePriceValue(activeCover.mrp);
+  const safeSlideIdx = currentSlide < coverProducts.length ? currentSlide : 0;
+  const activeCover = coverProducts[safeSlideIdx] || coverProducts[0];
+  const activePriceNum = parsePriceValue(activeCover?.price);
+  const activeMrpNum = parsePriceValue(activeCover?.mrp);
   const coverSavings = activeMrpNum > activePriceNum ? activeMrpNum - activePriceNum : 0;
+  const displayDescription = getHeroShortDescription(activeCover);
 
   const handlePrevSlide = () => {
+    if (!carouselEnabled) return;
     setCurrentSlide((prev) => (prev === 0 ? coverProducts.length - 1 : prev - 1));
   };
 
   const handleNextSlide = () => {
+    if (!carouselEnabled) return;
     setCurrentSlide((prev) => (prev + 1) % coverProducts.length);
   };
 
   return (
     <div className="home-container">
-      {/* EDITORIAL HERITAGE HERO CARD */}
+      {/* ASYMMETRICAL SPLIT-LAYOUT HERITAGE HERO CARD */}
       <div className="cover-carousel-wrapper">
         <div
           className="hero-section cover-carousel-slide hero-section--redesigned"
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
+          onTouchStart={carouselEnabled ? handleTouchStart : undefined}
+          onTouchMove={carouselEnabled ? handleTouchMove : undefined}
+          onTouchEnd={carouselEnabled ? handleTouchEnd : undefined}
         >
-          <Link to={getProductRoute(activeCover)} className="hero-left-image cover-img-box">
-            <img
-              src={getSafeImageSrc(activeCover.img)}
-              alt={activeCover.name}
-              className="cover-product-img"
-              onError={handleImageFallback}
-            />
-          </Link>
+          <div className="hero-left-panel">
+            <Link to={getProductRoute(activeCover)} className="hero-left-image cover-img-box">
+              <img
+                src={getSafeImageSrc(activeCover.img || activeCover.image)}
+                alt={activeCover.name}
+                className="cover-product-img"
+                onError={handleImageFallback}
+              />
+            </Link>
+          </div>
 
           <div className="hero-right-text">
             <div className="hero-crest-bar">
@@ -341,17 +302,27 @@ const Home = () => {
             </div>
 
             <div className="hero-meta-row">
-              <span className="cover-badge">{activeCover.badge}</span>
-              <span className="hero-slide-counter">
-                {String(currentSlide + 1).padStart(2, "0")} / {String(coverProducts.length).padStart(2, "0")}
-              </span>
+              <div className="hero-badges-left">
+                <span className="hero-mode-pill">{heroBadgeLabel}</span>
+                {activeCover.badge && (
+                  <span className="cover-badge">{activeCover.badge}</span>
+                )}
+              </div>
+              {carouselEnabled && (
+                <span className="hero-slide-counter">
+                  {String(safeSlideIdx + 1).padStart(2, "0")} / {String(coverProducts.length).padStart(2, "0")}
+                </span>
+              )}
             </div>
 
             <h1 className="cover-title">{activeCover.name}</h1>
+            <p className="cover-description">{displayDescription}</p>
 
             <div className="cover-price-row">
-              <span className="cover-price">₹{activeCover.price}</span>
-              {activeCover.mrp && <span className="cover-mrp">MRP ₹{activeCover.mrp}</span>}
+              <span className="cover-price">₹{activePriceNum.toLocaleString("en-IN")}</span>
+              {activeCover.mrp && activeMrpNum > activePriceNum && (
+                <span className="cover-mrp">MRP ₹{activeMrpNum.toLocaleString("en-IN")}</span>
+              )}
               {coverSavings > 0 && (
                 <span className="cover-savings-tag">
                   Save ₹{coverSavings.toLocaleString("en-IN")}
@@ -375,68 +346,73 @@ const Home = () => {
         </div>
 
         {/* CAROUSEL NAVIGATION CONTROLS */}
-        <div className="carousel-dots-container">
-          <button
-            type="button"
-            className="hero-nav-arrow"
-            onClick={handlePrevSlide}
-            aria-label="Previous featured item"
-          >
-            ‹
-          </button>
-          <div className="carousel-dots-group">
-            {coverProducts.map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className={`carousel-dot ${currentSlide === idx ? "active" : ""}`}
-                onClick={() => setCurrentSlide(idx)}
-                aria-label={`Slide ${idx + 1}`}
-                aria-pressed={currentSlide === idx}
-              />
-            ))}
+        {carouselEnabled && (
+          <div className="carousel-dots-container">
+            <button
+              type="button"
+              className="hero-nav-arrow"
+              onClick={handlePrevSlide}
+              aria-label="Previous featured item"
+            >
+              ‹
+            </button>
+            <div className="carousel-dots-group">
+              {coverProducts.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  className={`carousel-dot ${safeSlideIdx === idx ? "active" : ""}`}
+                  onClick={() => setCurrentSlide(idx)}
+                  aria-label={`Slide ${idx + 1}`}
+                  aria-pressed={safeSlideIdx === idx}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              className="hero-nav-arrow"
+              onClick={handleNextSlide}
+              aria-label="Next featured item"
+            >
+              ›
+            </button>
           </div>
-          <button
-            type="button"
-            className="hero-nav-arrow"
-            onClick={handleNextSlide}
-            aria-label="Next featured item"
-          >
-            ›
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* SHOP BY CATEGORY */}
-      <section className="section" aria-labelledby="home-categories-heading">
-        <h2 id="home-categories-heading" className="section-title">
-          Shop By Category
-        </h2>
-        <div className="category-grid">
-          {categoriesList.map((cat, i) => (
-            <Link
-              to={`/products?category=${encodeURIComponent(cat.name)}`}
-              className="category-card"
-              key={i}
-            >
-              <div className="category-thumb-frame">
+      {/* SHOP BY CATEGORY — ROUNDED MAROON-OVERLAY CARDS */}
+      {categoriesList.length > 0 && (
+        <section className="section" aria-labelledby="home-categories-heading">
+          <h2 id="home-categories-heading" className="section-title">
+            Shop By Category
+          </h2>
+          <div className="category-grid">
+            {categoriesList.map((cat) => (
+              <Link
+                to={`/products?category=${encodeURIComponent(cat.name)}`}
+                className="category-card"
+                key={cat.name}
+              >
                 <img
                   src={cat.img}
-                  alt={cat.name}
+                  alt={cat.title}
                   className="category-thumb-img"
                   style={cat.objectPosition ? { objectPosition: cat.objectPosition } : undefined}
                   loading="lazy"
                   onError={handleImageFallback}
                 />
-              </div>
-              <div className="category-card-content">
-                <h3>{cat.name}</h3>
-                <p>{cat.desc}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
+                <div className="category-card-overlay">
+                  <div className="category-card-content">
+                    <h3>{cat.title}</h3>
+                    <p>{cat.desc}</p>
+                  </div>
+                  <span className="category-arrow-circle" aria-hidden="true">→</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* NEW ARRIVALS */}
       <section className="section" aria-labelledby="home-new-arrivals-heading">
