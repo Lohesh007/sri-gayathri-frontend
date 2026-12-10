@@ -3,7 +3,13 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../api";
 import { useCatalog } from "../context/CatalogContext";
-import { STORE_NAME, getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
+import {
+  STORE_FULL_NAME,
+  STORE_LOCATION,
+  getSafeImageSrc,
+  handleImageFallback,
+  isStorefrontVisibleProduct,
+} from "../utils/productHelpers";
 import { SparkleCrossIcon } from "../components/Icons";
 import {
   DEFAULT_HOMEPAGE_CATEGORIES,
@@ -15,19 +21,6 @@ import {
 import "../styles/Home.css";
 
 import fullLogo from "../assets/logo-full.jpg";
-
-const TEST_PRODUCT_PATTERN = /^test(\s+product)?$/i;
-
-const isValidCatalogProduct = (product) =>
-  Boolean(
-    product &&
-      product._id &&
-      typeof product.name === "string" &&
-      product.name.trim() &&
-      !TEST_PRODUCT_PATTERN.test(product.name.trim()) &&
-      typeof product.image === "string" &&
-      product.image.trim()
-  );
 
 const pickDistinctUpToFour = (primaryPool, secondaryPool, excludeIds = new Set()) => {
   const picked = [];
@@ -166,7 +159,7 @@ const Home = () => {
     const seenIds = new Set();
     const valid = [];
     for (const item of products) {
-      if (!isValidCatalogProduct(item)) continue;
+      if (!isStorefrontVisibleProduct(item)) continue;
       const id = String(item._id);
       if (seenIds.has(id)) continue;
       seenIds.add(id);
@@ -313,13 +306,13 @@ const Home = () => {
             <div className="hero-crest-bar">
               <img
                 src={fullLogo}
-                alt={`${STORE_NAME} - Velankanni official crest`}
+                alt={`${STORE_FULL_NAME} - ${STORE_LOCATION} official crest`}
                 className="hero-full-logo"
               />
               <div className="hero-crest-copy">
                 <div className="hero-crest-labels">
-                  <span className="hero-crest-kicker">Est. Velankanni · Tamil Nadu</span>
-                  <span className="hero-crest-sub">Traditional Catholic Devotional Store</span>
+                  <span className="hero-crest-kicker">{STORE_FULL_NAME}</span>
+                  <span className="hero-crest-sub">{STORE_LOCATION}</span>
                 </div>
               </div>
             </div>
@@ -539,7 +532,7 @@ const Home = () => {
       <section className="business-section">
         <h2 className="section-title">About Our Store</h2>
         <p>
-          {STORE_NAME} is located in
+          {STORE_FULL_NAME} is located in
           <span className="gold-text"> Velankanni, Nagapattinam, Tamil Nadu</span>. We offer a wide collection of
           Catholic religious items including:
         </p>

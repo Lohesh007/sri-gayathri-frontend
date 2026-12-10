@@ -1,7 +1,7 @@
 import React from "react";
 import fullLogo from "../assets/logo-full.jpg";
 import emblemLogo from "../assets/logo.png";
-import { STORE_NAME } from "../utils/productHelpers";
+import { STORE_NAME, STORE_FULL_NAME } from "../utils/productHelpers";
 
 /**
  * Full finalized logo crest framed inside a warm ivory & gold container
@@ -11,7 +11,7 @@ export const BrandCrestFull = ({ className = "", variant = "card" }) => (
   <div className={`brand-crest-wrapper brand-crest--${variant} ${className}`.trim()}>
     <img
       src={fullLogo}
-      alt={`${STORE_NAME} - Velankanni official logo`}
+      alt={`${STORE_FULL_NAME} - Velankanni official logo`}
       className="brand-crest-full"
     />
   </div>

@@ -268,14 +268,14 @@ const Orders = () => {
       pending: {
         badgeClass: "refund-pending",
         label: "Refund Initiated",
-        description: `Your refund of ₹${amount}${isPartial ? ` (partial refund for ₹${order.totalAmount} order)` : ""} has been initiated with Razorpay. Typical bank processing takes 5–7 business days.`,
+        description: `Your refund of ₹${amount}${isPartial ? ` (partial refund for ₹${order.totalAmount} order)` : ""} has been initiated with Razorpay. Typical bank processing takes 5–7 working days.`,
         dateLabel: "Initiated On",
         dateValue: formatRefundDate(order.refundInitiatedAt),
       },
       processing: {
         badgeClass: "refund-processing",
         label: "Refund Processing",
-        description: `Your refund of ₹${amount}${isPartial ? ` (partial refund for ₹${order.totalAmount} order)` : ""} is currently processing with Razorpay. Expected timeline is 5–7 business days (bank processing times may vary).`,
+        description: `Your refund of ₹${amount}${isPartial ? ` (partial refund for ₹${order.totalAmount} order)` : ""} is currently processing with Razorpay. Expected timeline is 5–7 working days (bank processing times may vary).`,
         dateLabel: "Initiated On",
         dateValue: formatRefundDate(order.refundInitiatedAt),
       },

@@ -1,4 +1,5 @@
 import React from "react";
+import { STORE_FULL_NAME } from "../utils/productHelpers";
 import "../styles/AboutContact.css";
 
 const RefundPolicy = () => {
@@ -7,7 +8,7 @@ const RefundPolicy = () => {
       <section className="about-hero">
         <div className="about-hero-overlay">
           <h1 className="about-hero-title">Cancellation &amp; Refund Policy</h1>
-          <p className="about-hero-subtitle">Sri Gayathri Religious · Velankanni, Tamil Nadu</p>
+          <p className="about-hero-subtitle">{STORE_FULL_NAME} · Velankanni, Tamil Nadu</p>
         </div>
       </section>
 

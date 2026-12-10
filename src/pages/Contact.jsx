@@ -2,7 +2,7 @@
 import React, { useState, useContext, useRef } from "react";
 import { ModalContext } from "../context/ModalContext";
 import ReCaptchaCheckbox from "../components/ReCaptchaCheckbox";
-import { STORE_NAME } from "../utils/productHelpers";
+import { STORE_FULL_NAME } from "../utils/productHelpers";
 import { BrandCrestFull } from "../components/BrandCrest";
 import { MapPinIcon, PhoneIcon, MailIcon } from "../components/Icons";
 import "../styles/AboutContact.css";
@@ -223,7 +223,7 @@ const Contact = () => {
               <MapPinIcon size={20} className="inline-gold-icon" /> Store Location
             </h2>
             <p>
-              <strong>{STORE_NAME}</strong> <br />
+              <strong>{STORE_FULL_NAME}</strong> <br />
               No.02, Annai Shopping Centre (North), Beach Road, <br />
               Velankanni, Nagapattinam, Tamil Nadu, India.
             </p>

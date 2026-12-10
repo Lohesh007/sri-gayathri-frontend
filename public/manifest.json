@@ -3,27 +3,32 @@
   "name": "Sri Gayathri Religious and Fancy - Velankanni",
   "icons": [
     {
-      "src": "favicon.ico?v=sgr20261209",
+      "src": "favicon.ico",
       "sizes": "64x64 48x48 32x32 16x16",
       "type": "image/x-icon"
     },
     {
-      "src": "favicon-32x32.png?v=sgr20261209",
+      "src": "favicon-48x48.png",
       "type": "image/png",
-      "sizes": "32x32"
+      "sizes": "48x48"
     },
     {
-      "src": "favicon.png?v=sgr20261209",
+      "src": "favicon-96x96.png",
+      "type": "image/png",
+      "sizes": "96x96"
+    },
+    {
+      "src": "favicon.png",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "logo192.png?v=sgr20261209",
+      "src": "logo192.png",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "logo512.png?v=sgr20261209",
+      "src": "logo512.png",
       "type": "image/png",
       "sizes": "512x512"
     }

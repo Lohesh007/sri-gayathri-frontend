@@ -9,6 +9,7 @@ import {
   resolveCategoryParam,
   getSafeImageSrc,
   handleImageFallback,
+  isStorefrontVisibleProduct,
 } from "../utils/productHelpers";
 import { SearchIcon, StarIcon, AlertCircleIcon } from "../components/Icons";
 import { BrandPageBadge } from "../components/BrandCrest";
@@ -76,38 +77,43 @@ const Products = () => {
     return (sum / p.reviews.length).toFixed(1);
   };
 
-  // Show only categories that contain products once loaded (hiding empty placeholder categories),
+  const storefrontProducts = useMemo(
+    () => (Array.isArray(products) ? products.filter(isStorefrontVisibleProduct) : []),
+    [products]
+  );
+
+  // Show only categories that contain visible storefront products once loaded,
   // while always preserving full lookup if accessed directly.
   const visibleCategoryKeys = useMemo(() => {
     const allKeys = Object.keys(STORE_CATEGORIES);
-    if (!loaded || products.length === 0) {
+    if (!loaded || storefrontProducts.length === 0) {
       return ["All", ...allKeys];
     }
     const populated = allKeys.filter((cat) =>
-      products.some((p) => matchesCategory(p.category, cat))
+      storefrontProducts.some((p) => matchesCategory(p.category, cat))
     );
     return ["All", ...populated];
-  }, [loaded, products]);
+  }, [loaded, storefrontProducts]);
 
   // Known subcategories for currently selected category (safe array guard prevents crash on invalid URL params).
   const activeSubcategories = useMemo(() => {
     if (selectedCategory === "All") return [];
     const subList = STORE_CATEGORIES[selectedCategory];
     if (!Array.isArray(subList)) return [];
-    if (!loaded || products.length === 0) return subList;
+    if (!loaded || storefrontProducts.length === 0) return subList;
     return subList.filter(
       (sub) =>
         normalizeSubcategoryKey(sub) === normalizeSubcategoryKey(selectedSub) ||
-        products.some(
+        storefrontProducts.some(
           (p) =>
             matchesCategory(p.category, selectedCategory) &&
             matchesSubcategory(p.subcategory, sub)
         )
     );
-  }, [selectedCategory, selectedSub, loaded, products]);
+  }, [selectedCategory, selectedSub, loaded, storefrontProducts]);
 
   const sortedProducts = useMemo(() => {
-    const filtered = products
+    const filtered = storefrontProducts
       .filter((p) => {
         const nameLower = (p.name || "").toLowerCase();
         const matchName = nameLower.includes(search.toLowerCase());
@@ -142,7 +148,7 @@ const Products = () => {
       }
       return 0;
     });
-  }, [products, search, selectedCategory, selectedSub, sortOrder]);
+  }, [storefrontProducts, search, selectedCategory, selectedSub, sortOrder]);
 
   const totalPages = Math.ceil(sortedProducts.length / PRODUCTS_PER_PAGE);
   const paginatedProducts = sortedProducts.slice(
@@ -271,15 +277,15 @@ const Products = () => {
       {loading && !loaded ? (
         <div className="empty-catalog-box">
           <div className="auth-loader" style={{ margin: "0 auto" }} />
-          <p className="catalog-loading-text">Loading products catalog...</p>
+          <p className="catalog-loading-text">Loading products...</p>
         </div>
-      ) : error && products.length === 0 ? (
+      ) : error && storefrontProducts.length === 0 ? (
         <div className="empty-catalog-box animate-pop">
           <div className="empty-icon">
             <AlertCircleIcon size={40} />
           </div>
           <h3>Unable to Load Products</h3>
-          <p>Please check your connection and try loading our catalog again.</p>
+          <p>Please check your internet connection and try again.</p>
           <button type="button" className="clear-filters-btn" onClick={refetch}>
             Retry Loading
           </button>
@@ -291,8 +297,13 @@ const Products = () => {
           </div>
           <h3>No Products Found</h3>
           <p>
-            We could not find any products matching{" "}
-            {selectedCategory !== "All" ? `"${selectedCategory}"` : "your current filters"}.
+            {Object.prototype.hasOwnProperty.call(STORE_CATEGORIES, selectedCategory) &&
+            !search &&
+            !selectedSub
+              ? "No products are currently available in this category."
+              : `We could not find any products matching ${
+                  selectedCategory !== "All" ? `"${selectedCategory}"` : "your current filters"
+                }.`}
           </p>
           <button type="button" className="clear-filters-btn" onClick={clearFilters}>
             Reset Filters

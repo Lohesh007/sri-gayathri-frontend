@@ -1,7 +1,7 @@
 // src/pages/About.jsx
 import React from "react";
 import { Link } from "react-router-dom";
-import { STORE_NAME } from "../utils/productHelpers";
+import { STORE_FULL_NAME } from "../utils/productHelpers";
 import { BrandCrestFull } from "../components/BrandCrest";
 import {
   MapPinIcon,
@@ -65,9 +65,9 @@ const About = () => {
       <section className="about-hero">
         <div className="about-hero-overlay">
           <BrandCrestFull className="about-hero-crest" />
-          <h1 className="about-hero-title">{STORE_NAME}</h1>
+          <h1 className="about-hero-title">{STORE_FULL_NAME}</h1>
           <p className="about-hero-subtitle">
-            Authentic Catholic devotional articles and religious gifts from the heart of Velankanni.
+            Religious articles, statues, rosaries, and devotional gifts from Velankanni.
           </p>
         </div>
       </section>
@@ -77,8 +77,8 @@ const About = () => {
         <section className="about-card mission-section">
           <h2 className="about-section-title">Our Mission &amp; Story</h2>
           <p>
-            For years, <strong>{STORE_NAME}</strong> has served pilgrims and families from our store
-            in Velankanni, Tamil Nadu. By bringing our store heritage online, we make statues,
+            For years, <strong>{STORE_FULL_NAME}</strong> has served pilgrims and families from our
+            store in Velankanni, Tamil Nadu. By bringing our store heritage online, we make statues,
             rosaries, crucifixes, framed photos, and church supplies easy to browse and order across
             India.
           </p>
@@ -91,7 +91,7 @@ const About = () => {
 
         {/* CORE VALUES / BRAND PILLARS */}
         <section className="about-pillars-section">
-          <h2 className="about-section-title text-center">Why Choose {STORE_NAME}?</h2>
+          <h2 className="about-section-title text-center">Why Choose {STORE_FULL_NAME}?</h2>
           <div className="about-pillars-grid">
             {brandPillars.map((pillar, i) => {
               const Icon = pillar.Icon;

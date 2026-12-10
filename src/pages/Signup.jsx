@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../api";
-import { STORE_NAME } from "../utils/productHelpers";
+import { STORE_FULL_NAME } from "../utils/productHelpers";
 import { BrandCrestFull } from "../components/BrandCrest";
 import { EyeIcon, EyeOffIcon, CheckCircleIcon, AlertCircleIcon } from "../components/Icons";
 import { PasswordFeedback, evaluatePassword } from "../components/PasswordFeedback";
@@ -71,7 +71,7 @@ const Signup = () => {
     <div className="auth-container">
       <div className="auth-box">
         <BrandCrestFull className="auth-brand-crest" />
-        <h1 className="auth-title">{STORE_NAME}</h1>
+        <h1 className="auth-title">{STORE_FULL_NAME}</h1>
 
         {step === "form" && (
           <>

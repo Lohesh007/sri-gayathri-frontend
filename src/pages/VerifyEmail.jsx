@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import API from "../api";
 import { BrandCrestFull } from "../components/BrandCrest";
-import { STORE_NAME } from "../utils/productHelpers";
+import { STORE_FULL_NAME } from "../utils/productHelpers";
 import "../styles/Auth.css";
 
 const VerifyEmail = () => {
@@ -32,7 +32,7 @@ const VerifyEmail = () => {
     <div className="auth-container">
       <div className="auth-box">
         <BrandCrestFull className="auth-brand-crest" />
-        <h1 className="auth-title">{STORE_NAME}</h1>
+        <h1 className="auth-title">{STORE_FULL_NAME}</h1>
 
         {status === "loading" && (
           <>

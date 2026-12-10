@@ -4,7 +4,13 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import { useCatalog } from "../context/CatalogContext";
-import { STORE_NAME, getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
+import {
+  STORE_NAME,
+  STORE_FULL_NAME,
+  getSafeImageSrc,
+  handleImageFallback,
+  isStorefrontVisibleProduct,
+} from "../utils/productHelpers";
 import { MenuIcon, CloseIcon, SearchIcon } from "./Icons";
 import "../styles/Navbar.css";
 import logo from "../assets/logo.png";
@@ -37,7 +43,7 @@ const Navbar = () => {
     }
     const query = val.toLowerCase().trim();
     const filtered = allProducts
-      .filter((p) => (p.name || "").toLowerCase().includes(query))
+      .filter((p) => isStorefrontVisibleProduct(p) && (p.name || "").toLowerCase().includes(query))
       .sort((a, b) => {
         const aName = (a.name || "").toLowerCase();
         const bName = (b.name || "").toLowerCase();
@@ -75,7 +81,7 @@ const Navbar = () => {
   };
 
   const tickerItems = [
-    { label: "AUTHENTIC STORE:", text: `${STORE_NAME} · Velankanni, Nagapattinam, Tamil Nadu` },
+    { label: "OFFICIAL STORE:", text: `${STORE_FULL_NAME} · Velankanni, Nagapattinam, Tamil Nadu` },
     { label: "DEVOTIONAL GIFTS:", text: "Rosaries, Statues, Photos, Crosses & Keychains" },
     { label: "BULK & PARISH INQUIRIES:", text: "WhatsApp +91 98420 04217" },
   ];
