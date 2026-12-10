@@ -1,5 +1,5 @@
 import React from "react";
-import { STORE_NAME } from "../utils/productHelpers";
+import { STORE_FULL_NAME } from "../utils/productHelpers";
 import "../styles/AboutContact.css";
 
 const Terms = () => {
@@ -8,7 +8,7 @@ const Terms = () => {
       <section className="about-hero">
         <div className="about-hero-overlay">
           <h1 className="about-hero-title">Terms &amp; Conditions</h1>
-          <p className="about-hero-subtitle">{STORE_NAME} · Velankanni, Tamil Nadu</p>
+          <p className="about-hero-subtitle">{STORE_FULL_NAME} · Velankanni, Tamil Nadu</p>
         </div>
       </section>
 
@@ -16,8 +16,8 @@ const Terms = () => {
         <div className="about-card policy-card">
           <h2 className="policy-heading">1. Introduction</h2>
           <p>
-            Welcome to {STORE_NAME}. By visiting our website and using our storefront, you agree to
-            follow these terms and conditions.
+            Welcome to {STORE_FULL_NAME}. By visiting our website and using our storefront, you
+            agree to follow these terms and conditions.
           </p>
         </div>
 

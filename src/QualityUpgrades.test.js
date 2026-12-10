@@ -1122,29 +1122,133 @@ test("Admin Homepage Management supports mode selection, product search/pick, ca
   expect(await screen.findByText(/Homepage settings restored to defaults/i)).toBeInTheDocument();
 });
 
-test("Public HTML and manifest declare versioned Sri Gayathri favicon and PWA icon assets", () => {
+test("Public HTML, manifest, and robots.txt declare stable Sri Gayathri favicon assets for browsers and search", () => {
   const fs = require("fs");
   const path = require("path");
   const pubDir = path.join(process.cwd(), "public");
   const indexHtml = fs.readFileSync(path.join(pubDir, "index.html"), "utf8");
   const manifest = JSON.parse(fs.readFileSync(path.join(pubDir, "manifest.json"), "utf8"));
+  const robotsTxt = fs.readFileSync(path.join(pubDir, "robots.txt"), "utf8");
 
-  expect(indexHtml).toMatch(/favicon-32x32\.png\?v=sgr/);
-  expect(indexHtml).toMatch(/favicon-16x16\.png\?v=sgr/);
-  expect(indexHtml).toMatch(/favicon\.png\?v=sgr/);
-  expect(indexHtml).toMatch(/favicon\.ico\?v=sgr/);
-  expect(indexHtml).toMatch(/apple-touch-icon\.png\?v=sgr/);
-  expect(indexHtml).toMatch(/manifest\.json\?v=sgr/);
+  expect(indexHtml).toMatch(/rel="canonical" href="https:\/\/www\.srigayathrireligious\.com\/"/);
+  expect(indexHtml).toMatch(/href="%PUBLIC_URL%\/favicon-48x48\.png"/);
+  expect(indexHtml).toMatch(/href="%PUBLIC_URL%\/favicon-96x96\.png"/);
+  expect(indexHtml).toMatch(/href="%PUBLIC_URL%\/favicon\.png"/);
+  expect(indexHtml).toMatch(/href="%PUBLIC_URL%\/favicon-32x32\.png"/);
+  expect(indexHtml).toMatch(/href="%PUBLIC_URL%\/favicon\.ico"/);
+  expect(indexHtml).toMatch(/href="%PUBLIC_URL%\/apple-touch-icon\.png"/);
+  expect(indexHtml).toMatch(/href="%PUBLIC_URL%\/manifest\.json"/);
+  expect(indexHtml).not.toMatch(/\?v=sgr/);
 
   expect(fs.existsSync(path.join(pubDir, "favicon.ico"))).toBe(true);
   expect(fs.existsSync(path.join(pubDir, "favicon.png"))).toBe(true);
+  expect(fs.existsSync(path.join(pubDir, "favicon-48x48.png"))).toBe(true);
+  expect(fs.existsSync(path.join(pubDir, "favicon-96x96.png"))).toBe(true);
   expect(fs.existsSync(path.join(pubDir, "favicon-32x32.png"))).toBe(true);
   expect(fs.existsSync(path.join(pubDir, "favicon-16x16.png"))).toBe(true);
   expect(fs.existsSync(path.join(pubDir, "apple-touch-icon.png"))).toBe(true);
 
   const iconSrcs = manifest.icons.map((i) => i.src);
-  expect(iconSrcs.some((s) => s.startsWith("favicon-32x32.png?v=sgr"))).toBe(true);
-  expect(iconSrcs.some((s) => s.startsWith("favicon.png?v=sgr"))).toBe(true);
+  expect(iconSrcs).toContain("favicon-48x48.png");
+  expect(iconSrcs).toContain("favicon-96x96.png");
+  expect(iconSrcs).toContain("favicon.png");
+  expect(robotsTxt).toMatch(/Googlebot-Image/);
+  expect(robotsTxt).not.toMatch(/Disallow:\s*\//);
+});
+
+test("Homepage Hero displays approved Sri Gayathri Religious & Fancy identity and removes outdated slogans", async () => {
+  API.get.mockResolvedValue({ data: [] });
+  renderWithAppProviders(<Home />);
+
+  expect(await screen.findByText("Sri Gayathri Religious & Fancy")).toBeInTheDocument();
+  expect(screen.getByText("Velankanni")).toBeInTheDocument();
+  expect(screen.queryByText(/Est\. Velankanni/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Traditional Catholic Devotional Store/i)).not.toBeInTheDocument();
+});
+
+test("ProductDetails removes unwanted craftsmanship badge/logo and hides test products from Similar Products", async () => {
+  const realProd = {
+    _id: "real_cross_1",
+    name: "Holy Communion(medium size)",
+    category: "Cross",
+    subcategory: "steel cross",
+    price: 150,
+    mrp: 280,
+    stock: 20,
+    image: "https://example.com/cross1.jpg",
+    description: "Metal communion stand.",
+    reviews: [],
+  };
+  const testProd = {
+    _id: "test_prod_1",
+    name: "test product",
+    category: "Cross",
+    price: 2,
+    mrp: 10,
+    stock: 5,
+    image: "https://example.com/test.jpg",
+  };
+  const relatedRealProd = {
+    _id: "real_cross_2",
+    name: "Silver Altar Cross",
+    category: "Cross",
+    price: 220,
+    mrp: 300,
+    stock: 8,
+    image: "https://example.com/cross2.jpg",
+  };
+
+  API.get.mockImplementation((url) => {
+    if (url.startsWith("/products/")) {
+      return Promise.resolve({ data: realProd });
+    }
+    if (url === "/products") {
+      return Promise.resolve({ data: [realProd, testProd, relatedRealProd] });
+    }
+    return Promise.resolve({ data: [] });
+  });
+
+  renderWithAppProviders(<ProductDetails />, { route: "/product/real_cross_1" });
+
+  expect(await screen.findByRole("heading", { name: "Holy Communion(medium size)" })).toBeInTheDocument();
+  expect(screen.queryByText(/Authentic Catholic Craftsmanship/i)).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Silver Altar Cross" })).toBeInTheDocument();
+  expect(screen.queryByText("test product")).not.toBeInTheDocument();
+});
+
+test("Products catalog hides test products cleanly and shows clear empty-category notice", async () => {
+  API.get.mockImplementation((url) => {
+    if (url === "/products") {
+      return Promise.resolve({
+        data: [
+          {
+            _id: "t1",
+            name: "test product",
+            category: "Others",
+            price: 2,
+            mrp: 10,
+            stock: 5,
+            image: "https://example.com/t.jpg",
+          },
+          {
+            _id: "p1",
+            name: "Velankanni Rosary Beads",
+            category: "Rosaries",
+            subcategory: "chain rosary",
+            price: 150,
+            mrp: 200,
+            stock: 10,
+            image: "https://example.com/r.jpg",
+          },
+        ],
+      });
+    }
+    return Promise.resolve({ data: [] });
+  });
+
+  renderWithAppProviders(<Products />, { route: "/products?category=Lights" });
+  expect(await screen.findByText("No products are currently available in this category.")).toBeInTheDocument();
+  expect(screen.queryByText("test product")).not.toBeInTheDocument();
 });
 
 test("Home strictly renders manually curated New Arrivals and Popular Products in admin-selected order", async () => {

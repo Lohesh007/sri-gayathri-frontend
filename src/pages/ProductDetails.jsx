@@ -5,13 +5,13 @@ import API from "../api";
 import { AuthContext } from "../context/AuthContext";
 import { ModalContext } from "../context/ModalContext";
 import { useCatalog } from "../context/CatalogContext";
-import { BrandPageBadge } from "../components/BrandCrest";
 import {
   extractIndianPincode,
   formatCategoryLabel,
   formatProductDescription,
   getSafeImageSrc,
   handleImageFallback,
+  isStorefrontVisibleProduct,
   isValidIndianPincode,
 } from "../utils/productHelpers";
 import {
@@ -229,20 +229,21 @@ const ProductDetails = () => {
     };
   }, [id, loadCatalog]);
 
-  // Compute deterministic up to 6 similar products (fills 2-col mobile & 3-col desktop evenly)
+  // Compute deterministic up to 6 visible similar products (excluding test/inactive items)
   const similarProducts = useMemo(() => {
     if (!p || !Array.isArray(catalogProducts) || catalogProducts.length === 0) {
       return [];
     }
+    const visibleCatalog = catalogProducts.filter(isStorefrontVisibleProduct);
     const TARGET_COUNT = 6;
-    const sameCategory = catalogProducts.filter(
+    const sameCategory = visibleCatalog.filter(
       (item) => item._id !== p._id && item.category === p.category
     );
     if (sameCategory.length >= TARGET_COUNT) {
       return sameCategory.slice(0, TARGET_COUNT);
     }
     const usedIds = new Set([p._id, ...sameCategory.map((item) => item._id)]);
-    const otherItems = catalogProducts.filter((item) => !usedIds.has(item._id));
+    const otherItems = visibleCatalog.filter((item) => !usedIds.has(item._id));
     return [...sameCategory, ...otherItems].slice(0, TARGET_COUNT);
   }, [p, catalogProducts]);
 
@@ -390,9 +391,6 @@ const ProductDetails = () => {
 
   return (
     <div className="details-page-wrapper">
-      <div className="details-brand-row">
-        <BrandPageBadge label="Authentic Catholic Craftsmanship" />
-      </div>
       <div className="details-page">
         {/* LEFT: GALLERY */}
         <div className="details-left">

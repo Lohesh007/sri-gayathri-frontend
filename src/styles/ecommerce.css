@@ -187,8 +187,8 @@
   padding: 14px;
   border-radius: var(--radius-md);
   text-align: left;
-  transition: transform 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease;
-  border: 1px solid var(--color-border-subtle);
+  transition: transform 0.26s ease, border-color 0.26s ease, box-shadow 0.26s ease;
+  border: 1px solid rgba(109, 18, 31, 0.16);
   box-shadow: var(--shadow-maroon-card);
   display: flex;
   flex-direction: column;
@@ -197,7 +197,7 @@
 
 .product-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(109, 18, 31, 0.28);
+  border-color: rgba(109, 18, 31, 0.34);
   box-shadow: var(--shadow-maroon-hover);
 }
 

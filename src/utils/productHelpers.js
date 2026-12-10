@@ -1,6 +1,22 @@
 // Shared storefront taxonomy, formatting, and safe image helpers.
 
 export const STORE_NAME = "Sri Gayathri Religious";
+export const STORE_FULL_NAME = "Sri Gayathri Religious & Fancy";
+export const STORE_LOCATION = "Velankanni";
+
+export const TEST_PRODUCT_PATTERN = /^test(\s+product)?$/i;
+
+export const isStorefrontVisibleProduct = (product) =>
+  Boolean(
+    product &&
+      product._id &&
+      product.isActive !== false &&
+      typeof product.name === "string" &&
+      product.name.trim() &&
+      !TEST_PRODUCT_PATTERN.test(product.name.trim()) &&
+      typeof product.image === "string" &&
+      product.image.trim()
+  );
 
 export const STORE_CATEGORIES = {
   Rosaries: ["chain rosary", "thread rosary", "10 bead rosaries", "wood rosary", "baby rosaries"],
@@ -60,7 +76,7 @@ export const resolveCategoryParam = (rawParam) => {
  */
 export const formatProductDescription = (description) => {
   if (!description || typeof description !== "string") {
-    return "Authentic Catholic religious article available for prayer and devotional use.";
+    return "Religious and devotional item from Sri Gayathri Religious & Fancy, Velankanni.";
   }
 
   const cleaned = description
@@ -71,7 +87,7 @@ export const formatProductDescription = (description) => {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-  return cleaned || "Authentic Catholic religious article available for prayer and devotional use.";
+  return cleaned || "Religious and devotional item from Sri Gayathri Religious & Fancy, Velankanni.";
 };
 
 /**

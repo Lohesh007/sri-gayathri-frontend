@@ -1,4 +1,5 @@
 import React from "react";
+import { STORE_FULL_NAME } from "../utils/productHelpers";
 import { DELIVERY_ZONE_GUIDES, ESTIMATED_DELIVERY_DISCLAIMER } from "../utils/deliveryZones";
 import "../styles/AboutContact.css";
 
@@ -8,7 +9,7 @@ const ShippingPolicy = () => {
       <section className="about-hero">
         <div className="about-hero-overlay">
           <h1 className="about-hero-title">Shipping &amp; Delivery Policy</h1>
-          <p className="about-hero-subtitle">Sri Gayathri Religious · Velankanni, Tamil Nadu</p>
+          <p className="about-hero-subtitle">{STORE_FULL_NAME} · Velankanni, Tamil Nadu</p>
         </div>
       </section>
 
