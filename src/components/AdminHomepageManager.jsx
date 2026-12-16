@@ -5,6 +5,7 @@ import { getSafeImageSrc, handleImageFallback } from "../utils/productHelpers";
 import {
   HERO_MODE_OPTIONS,
   DEFAULT_HOMEPAGE_CATEGORIES,
+  HERO_IMAGE_STANDARD,
   parsePriceValue,
   getHeroShortDescription,
   resolveCategoryDisplay,
@@ -1013,6 +1014,7 @@ export default function AdminHomepageManager() {
                         }
                         placeholder="https://... (defaults to linked product image)"
                       />
+                      <p className="hm-helper-note">{HERO_IMAGE_STANDARD.note}</p>
                     </div>
 
                     {activeHeroLinkedProduct && (

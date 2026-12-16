@@ -11,7 +11,6 @@ import {
   handleImageFallback,
   isStorefrontVisibleProduct,
 } from "../utils/productHelpers";
-import { classifyHeroImageDimensions } from "../utils/heroImageFit";
 import { SparkleCrossIcon } from "../components/Icons";
 import {
   DEFAULT_HOMEPAGE_CATEGORIES,
@@ -102,7 +101,7 @@ const Home = () => {
   const { products } = useCatalog();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [homepageResolved, setHomepageResolved] = useState(null);
-  const [imageFitBySrc, setImageFitBySrc] = useState({});
+  const [brokenImageSrcs, setBrokenImageSrcs] = useState({});
 
   // Touch swipe state for mobile cover carousel
   const [touchStart, setTouchStart] = useState(0);
@@ -273,49 +272,13 @@ const Home = () => {
   const coverSavings = activeMrpNum > activePriceNum ? activeMrpNum - activePriceNum : 0;
   const displayDescription = getHeroShortDescription(activeCover);
   const activeCoverSrc = getSafeImageSrc(activeCover?.img || activeCover?.image);
-
-  const currentImageFit = useMemo(() => {
-    if (activeCoverSrc === FALLBACK_IMAGE) {
-      return classifyHeroImageDimensions({ isFallback: true });
-    }
-    return (
-      imageFitBySrc[activeCoverSrc] || {
-        mode: "cover",
-        objectFit: "cover",
-        objectPosition: "center",
-        cssClass: "hero-mobile-img--cover",
-      }
-    );
-  }, [activeCoverSrc, imageFitBySrc]);
-
-  const handleHeroImageLoad = (src) => (e) => {
-    const imgEl = e?.currentTarget;
-    if (!imgEl || !src) return;
-    if (imgEl.dataset?.fallbackApplied === "true") {
-      const fallbackFit = classifyHeroImageDimensions({ isFallback: true });
-      setImageFitBySrc((prev) =>
-        prev[src]?.mode === fallbackFit.mode ? prev : { ...prev, [src]: fallbackFit }
-      );
-      return;
-    }
-    const nextFit = classifyHeroImageDimensions({
-      width: imgEl.naturalWidth,
-      height: imgEl.naturalHeight,
-    });
-    setImageFitBySrc((prev) => {
-      const existing = prev[src];
-      if (existing && existing.mode === nextFit.mode) return prev;
-      return { ...prev, [src]: nextFit };
-    });
-  };
+  const isFallbackImage =
+    activeCoverSrc === FALLBACK_IMAGE || Boolean(brokenImageSrcs[activeCoverSrc]);
 
   const handleHeroImageError = (src) => (e) => {
     handleImageFallback(e);
     if (!src) return;
-    const fallbackFit = classifyHeroImageDimensions({ isFallback: true });
-    setImageFitBySrc((prev) =>
-      prev[src]?.mode === fallbackFit.mode ? prev : { ...prev, [src]: fallbackFit }
-    );
+    setBrokenImageSrcs((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
   };
 
   const handlePrevSlide = () => {
@@ -338,15 +301,14 @@ const Home = () => {
           onTouchMove={carouselEnabled ? handleTouchMove : undefined}
           onTouchEnd={carouselEnabled ? handleTouchEnd : undefined}
         >
-          <div className="hero-left-panel" data-image-mode={currentImageFit.mode}>
+          <div className="hero-left-panel" data-image-fallback={isFallbackImage ? "true" : "false"}>
             <Link to={getProductRoute(activeCover)} className="hero-left-image cover-img-box">
               <img
                 key={activeCoverSrc}
                 src={activeCoverSrc}
                 alt={activeCover.name}
-                className={`cover-product-img ${currentImageFit.cssClass}`}
-                data-image-fit={currentImageFit.mode}
-                onLoad={handleHeroImageLoad(activeCoverSrc)}
+                className="cover-product-img"
+                data-image-fallback={isFallbackImage ? "true" : "false"}
                 onError={handleHeroImageError(activeCoverSrc)}
               />
             </Link>
