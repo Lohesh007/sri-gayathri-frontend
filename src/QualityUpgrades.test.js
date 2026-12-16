@@ -1455,8 +1455,380 @@ test("Admin Homepage Management curates, reorders, removes, and saves manual New
   );
 });
 
-test("ProductDetails pincode stays cleared across backspace, select-replace, and Clear button without restoring saved user pincode", async () => {
-  const prod = {
+test("Home hero renders distinct per-card badge, title, description, and image across multiple slides", async () => {
+  API.get.mockImplementation((url) => {
+    if (url === "/homepage") {
+      return Promise.resolve({
+        data: {
+          resolved: {
+            heroMode: "featured",
+            heroLabel: "Featured Product",
+            carouselEnabled: true,
+            slideCount: 3,
+            heroSlides: [
+              {
+                cardId: "hero-card-1",
+                _id: "h_prod_1",
+                heroLabel: "Spotlight #1",
+                name: "Card One Rosary",
+                description: "First card rosary copy",
+                image: "https://example.com/hero1.jpg",
+                price: 250,
+                mrp: 300,
+                category: "Rosaries",
+              },
+              {
+                cardId: "hero-card-2",
+                _id: "h_prod_2",
+                heroLabel: "Statue Pick",
+                name: "Card Two Statue",
+                description: "Second card marble statue copy",
+                image: "https://example.com/hero2.jpg",
+                price: 1200,
+                mrp: 1500,
+                category: "Statues",
+              },
+              {
+                cardId: "hero-card-3",
+                _id: "h_prod_3",
+                heroLabel: "Cross Edition",
+                name: "Card Three Cross",
+                description: "Third card olive cross copy",
+                image: "https://example.com/hero3.jpg",
+                price: 490,
+                mrp: 600,
+                category: "Cross",
+              },
+            ],
+            categories: [],
+          },
+        },
+      });
+    }
+    return Promise.resolve({ data: [] });
+  });
+
+  renderWithAppProviders(<Home />);
+
+  expect(await screen.findByRole("heading", { name: "Card One Rosary" })).toBeInTheDocument();
+  expect(screen.getByText("Spotlight #1")).toBeInTheDocument();
+  expect(screen.getByText("First card rosary copy")).toBeInTheDocument();
+
+  const nextBtn = screen.getByRole("button", { name: /Next featured item/i });
+  fireEvent.click(nextBtn);
+  expect(await screen.findByRole("heading", { name: "Card Two Statue" })).toBeInTheDocument();
+  expect(screen.getByText("Statue Pick")).toBeInTheDocument();
+  expect(screen.getByText("Second card marble statue copy")).toBeInTheDocument();
+
+  fireEvent.click(nextBtn);
+  expect(await screen.findByRole("heading", { name: "Card Three Cross" })).toBeInTheDocument();
+  expect(screen.getByText("Cross Edition")).toBeInTheDocument();
+  expect(screen.getByText("Third card olive cross copy")).toBeInTheDocument();
+});
+
+test("Admin Homepage Management independently edits, reorders, adds, deletes, previews, saves, and persists multiple hero cards without altering Popular Items or New Arrivals", async () => {
+  const p1 = {
+    _id: "hm_p1",
+    name: "Silver Hand Rosary",
+    description: "Original silver rosary description",
+    category: "Rosaries",
+    price: 220,
+    mrp: 280,
+    stock: 15,
+    image: "https://res.cloudinary.com/demo/image/upload/p1.jpg",
+    images: [
+      "https://res.cloudinary.com/demo/image/upload/p1.jpg",
+      "https://res.cloudinary.com/demo/image/upload/p1-alt.jpg",
+    ],
+  };
+  const p2 = {
+    _id: "hm_p2",
+    name: "Velankanni Mother Mary Statue",
+    description: "Original marble finish statue",
+    category: "Statues",
+    price: 1250,
+    mrp: 1500,
+    stock: 8,
+    image: "https://res.cloudinary.com/demo/image/upload/p2.jpg",
+    images: ["https://res.cloudinary.com/demo/image/upload/p2.jpg"],
+  };
+  const p3 = {
+    _id: "hm_p3",
+    name: "Olive Wood Wall Cross",
+    description: "Original olive cross copy",
+    category: "Cross",
+    price: 540,
+    mrp: 680,
+    stock: 10,
+    image: "https://res.cloudinary.com/demo/image/upload/p3.jpg",
+    images: ["https://res.cloudinary.com/demo/image/upload/p3.jpg"],
+  };
+  const p4 = {
+    _id: "hm_p4",
+    name: "Holy Family Frame",
+    description: "Framed devotional print",
+    category: "Photos",
+    price: 390,
+    mrp: 450,
+    stock: 12,
+    image: "https://res.cloudinary.com/demo/image/upload/p4.jpg",
+    images: ["https://res.cloudinary.com/demo/image/upload/p4.jpg"],
+  };
+
+  const mockCats = [
+    { category: "Rosaries", visible: true, order: 0 },
+    { category: "Statues", visible: true, order: 1 },
+    { category: "Photos", visible: true, order: 2 },
+    { category: "Cross", visible: true, order: 3 },
+    { category: "Keychain", visible: true, order: 4 },
+    { category: "Others", visible: true, order: 5 },
+  ];
+
+  // Mutable persisted store across save + refresh in this test
+  let persistedDbState = {
+    heroMode: "featured",
+    featuredProductId: p1._id,
+    heroLabel: "Featured Product",
+    carouselEnabled: true,
+    slideCount: 3,
+    heroCards: [
+      {
+        cardId: "hero-card-1",
+        productId: p1._id,
+        label: "Slide #1 Badge",
+        title: p1.name,
+        description: p1.description,
+        image: p1.image,
+        order: 0,
+      },
+      {
+        cardId: "hero-card-2",
+        productId: p2._id,
+        label: "Slide #2 Badge",
+        title: p2.name,
+        description: p2.description,
+        image: p2.image,
+        order: 1,
+      },
+      {
+        cardId: "hero-card-3",
+        productId: p3._id,
+        label: "Slide #3 Badge",
+        title: p3.name,
+        description: p3.description,
+        image: p3.image,
+        order: 2,
+      },
+    ],
+    categories: mockCats,
+    newArrivalsMode: "manual",
+    newArrivalsProductIds: [p3._id, p1._id],
+    newArrivalsCount: 2,
+    popularMode: "manual",
+    popularProductIds: [p2._id, p4._id],
+    popularCount: 2,
+    updatedAt: "2026-12-10T06:00:00Z",
+  };
+
+  const prodMap = new Map([p1, p2, p3, p4].map((p) => [p._id, p]));
+  const resolveMockFromDb = (state) => ({
+    heroMode: state.heroMode,
+    heroLabel: state.heroLabel,
+    carouselEnabled: state.carouselEnabled,
+    slideCount: state.slideCount,
+    heroCards: state.heroCards,
+    heroSlides: state.heroCards.map((c) => {
+      const base = prodMap.get(c.productId) || p1;
+      return {
+        ...base,
+        cardId: c.cardId,
+        heroLabel: c.label || state.heroLabel,
+        name: c.title || base.name,
+        description: c.description || base.description,
+        image: c.image || base.image,
+      };
+    }),
+    categories: state.categories.filter((c) => c.visible),
+    newArrivalsMode: state.newArrivalsMode,
+    newArrivalsProducts: state.newArrivalsProductIds.map((id) => prodMap.get(id)).filter(Boolean),
+    newArrivalsMeta: { mode: "manual", message: "Showing 2 manually curated item(s)" },
+    popularMode: state.popularMode,
+    popularProducts: state.popularProductIds.map((id) => prodMap.get(id)).filter(Boolean),
+    popularSectionMeta: { mode: "manual", message: "Showing 2 manually curated item(s)" },
+  });
+
+  API.get.mockImplementation((url) => {
+    if (url === "/homepage/admin") {
+      return Promise.resolve({
+        data: {
+          settings: persistedDbState,
+          resolved: resolveMockFromDb(persistedDbState),
+          products: [p1, p2, p3, p4],
+        },
+      });
+    }
+    if (url === "/categories") {
+      return Promise.resolve({
+        data: { Rosaries: [], Statues: [], Photos: [], Cross: [], Keychain: [], Others: [] },
+      });
+    }
+    return Promise.resolve({ data: [p1, p2, p3, p4] });
+  });
+
+  API.post.mockImplementation((url, body) => {
+    if (url === "/homepage/admin/hero/preview") {
+      const tempState = {
+        ...persistedDbState,
+        heroMode: body.heroMode,
+        featuredProductId: body.featuredProductId,
+        heroLabel: body.heroLabel,
+        carouselEnabled: body.carouselEnabled,
+        slideCount: body.slideCount,
+        heroCards: body.heroCards,
+      };
+      return Promise.resolve({
+        data: { settings: tempState, resolved: resolveMockFromDb(tempState) },
+      });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  API.put.mockImplementation((url, body) => {
+    if (url === "/homepage/admin/hero") {
+      // Strictly preserves newArrivals* and popular* and categories
+      persistedDbState = {
+        ...persistedDbState,
+        heroMode: body.heroMode,
+        featuredProductId: body.featuredProductId,
+        heroLabel: body.heroLabel,
+        carouselEnabled: body.carouselEnabled,
+        slideCount: body.slideCount,
+        heroCards: body.heroCards,
+        updatedAt: "2026-12-10T09:00:00Z",
+      };
+      return Promise.resolve({
+        data: {
+          message: "Hero carousel settings saved and published.",
+          settings: persistedDbState,
+          resolved: resolveMockFromDb(persistedDbState),
+        },
+      });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  const view = renderWithAppProviders(<Admin />, {
+    authOverrides: { token: "admin-tok-hero", user: { isAdmin: true, username: "Admin" } },
+  });
+
+  fireEvent.click(await screen.findByRole("tab", { name: "Homepage Management" }));
+  expect(await screen.findByTestId("hm-hero-carousel-editor")).toBeInTheDocument();
+
+  // Select and edit Card #2 independently
+  fireEvent.click(screen.getByRole("button", { name: "Edit hero card 2" }));
+  expect(screen.getByLabelText("Editing Hero Card #2")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Card Badge / Label"), {
+    target: { value: "Edited Sanctuary Badge" },
+  });
+  fireEvent.change(screen.getByLabelText("Card Heading / Title"), {
+    target: { value: "Edited Sanctuary Statue Card 2" },
+  });
+  fireEvent.change(screen.getByLabelText("Card Short Description"), {
+    target: { value: "Edited second card description" },
+  });
+  fireEvent.change(screen.getByLabelText("Card Image URL"), {
+    target: { value: "https://res.cloudinary.com/demo/image/upload/p2-custom.jpg" },
+  });
+
+  // Select and edit Card #3 independently without touching Card #1 or Card #2
+  fireEvent.click(screen.getByRole("button", { name: "Edit hero card 3" }));
+  fireEvent.change(screen.getByLabelText("Card Heading / Title"), {
+    target: { value: "Edited Cross Card 3" },
+  });
+  fireEvent.change(screen.getByLabelText("Card Image URL"), {
+    target: { value: "https://res.cloudinary.com/demo/image/upload/p3-custom.jpg" },
+  });
+
+  // Verify Card #1 still holds original Silver Hand Rosary title when switching back to Edit #1
+  fireEvent.click(screen.getByRole("button", { name: "Edit hero card 1" }));
+  expect(screen.getByLabelText("Card Heading / Title").value).toBe("Silver Hand Rosary");
+
+  // Add Card #4, delete Card #1, move Card #3 (now index 1) up to index 0
+  fireEvent.click(screen.getByRole("button", { name: /\+ Add Hero Card/i }));
+  expect(screen.getByLabelText("Editing Hero Card #4")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Card Heading / Title"), {
+    target: { value: "Added Fourth Card" },
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete hero card 1" }));
+  // Remaining cards are: [Edited Card #2, Edited Card #3, Added Card #4] -> Move #2 down so Card #3 is first
+  fireEvent.click(screen.getByRole("button", { name: "Move hero card 2 up" }));
+
+  // Preview hero only
+  fireEvent.click(screen.getByRole("button", { name: "Preview Hero" }));
+  await waitFor(() =>
+    expect(API.post).toHaveBeenCalledWith(
+      "/homepage/admin/hero/preview",
+      expect.objectContaining({
+        heroCards: expect.arrayContaining([
+          expect.objectContaining({
+            cardId: "hero-card-3",
+            title: "Edited Cross Card 3",
+            image: "https://res.cloudinary.com/demo/image/upload/p3-custom.jpg",
+            order: 0,
+          }),
+          expect.objectContaining({
+            cardId: "hero-card-2",
+            label: "Edited Sanctuary Badge",
+            title: "Edited Sanctuary Statue Card 2",
+            description: "Edited second card description",
+            image: "https://res.cloudinary.com/demo/image/upload/p2-custom.jpg",
+            order: 1,
+          }),
+        ]),
+      })
+    )
+  );
+
+  // Save Hero Carousel -> uses PUT /homepage/admin/hero and preserves Popular & New Arrivals
+  fireEvent.click(screen.getByRole("button", { name: "Save Hero Carousel" }));
+  expect(await screen.findByText(/Hero carousel settings saved and published/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "OK" }));
+
+  expect(API.put).toHaveBeenCalledWith(
+    "/homepage/admin/hero",
+    expect.objectContaining({
+      heroCards: expect.arrayContaining([
+        expect.objectContaining({ title: "Edited Cross Card 3", order: 0 }),
+        expect.objectContaining({ title: "Edited Sanctuary Statue Card 2", order: 1 }),
+        expect.objectContaining({ title: "Added Fourth Card", order: 2 }),
+      ]),
+    })
+  );
+
+  // Unmount and re-mount to verify refresh persistence + untouched Popular Items / New Arrivals
+  view.unmount();
+  renderWithAppProviders(<Admin />, {
+    authOverrides: { token: "admin-tok-hero", user: { isAdmin: true, username: "Admin" } },
+  });
+  fireEvent.click(await screen.findByRole("tab", { name: "Homepage Management" }));
+  expect(await screen.findByTestId("hm-hero-carousel-editor")).toBeInTheDocument();
+
+  expect(within(screen.getByTestId("hm-hero-card-row-0")).getByText("Edited Cross Card 3")).toBeInTheDocument();
+  expect(
+    within(screen.getByTestId("hm-hero-card-row-1")).getByText("Edited Sanctuary Statue Card 2")
+  ).toBeInTheDocument();
+  expect(within(screen.getByTestId("hm-hero-card-row-2")).getByText("Added Fourth Card")).toBeInTheDocument();
+
+  // Verify Popular Items & New Arrivals manual configurations remained 100% untouched
+  expect(persistedDbState.newArrivalsMode).toBe("manual");
+  expect(persistedDbState.newArrivalsProductIds).toEqual([p3._id, p1._id]);
+  expect(persistedDbState.popularMode).toBe("manual");
+  expect(persistedDbState.popularProductIds).toEqual([p2._id, p4._id]);
+});
+
+test("ProductDetails pincode handles guest, saved/unsaved user, late auth load, logout, backspace/select-delete/clear, product switch, slow & failed API without restoring cleared pincode", async () => {
+  const prodA = {
     _id: "pin_test_prod_1",
     name: "Velankanni Rosary",
     category: "Rosaries",
@@ -1467,13 +1839,26 @@ test("ProductDetails pincode stays cleared across backspace, select-replace, and
     description: "Handcrafted rosary.",
     reviews: [],
   };
+  const prodB = {
+    _id: "pin_test_prod_2",
+    name: "Brass Shrine Lamp",
+    category: "Lights",
+    price: 550,
+    mrp: 700,
+    stock: 8,
+    image: "https://example.com/lamp.jpg",
+    description: "Traditional shrine lamp.",
+    reviews: [],
+  };
 
   API.get.mockImplementation((url) => {
-    if (url.startsWith("/products/")) return Promise.resolve({ data: prod });
-    if (url === "/products") return Promise.resolve({ data: [prod] });
+    if (url.startsWith("/products/pin_test_prod_2")) return Promise.resolve({ data: prodB });
+    if (url.startsWith("/products/")) return Promise.resolve({ data: prodA });
+    if (url === "/products") return Promise.resolve({ data: [prodA, prodB] });
     return Promise.resolve({ data: {} });
   });
 
+  let slowResolve = null;
   API.post.mockImplementation((url, body) => {
     if (url === "/orders/delivery-estimate") {
       if (body.pincode === "611001") {
@@ -1489,15 +1874,8 @@ test("ProductDetails pincode stays cleared across backspace, select-replace, and
         });
       }
       if (body.pincode === "600001") {
-        return Promise.resolve({
-          data: {
-            available: true,
-            pincode: "600001",
-            zoneName: "Rest of Tamil Nadu",
-            label: "5–7 days",
-            district: "Chennai",
-            state: "Tamil Nadu",
-          },
+        return new Promise((resolve) => {
+          slowResolve = resolve;
         });
       }
       if (body.pincode === "500001") {
@@ -1512,6 +1890,9 @@ test("ProductDetails pincode stays cleared across backspace, select-replace, and
           },
         });
       }
+      if (body.pincode === "400001") {
+        return Promise.reject({ response: { status: 400, data: { reason: "INVALID_PINCODE", message: "Invalid test pincode" } } });
+      }
     }
     return Promise.resolve({ data: {} });
   });
@@ -1523,64 +1904,177 @@ test("ProductDetails pincode stays cleared across backspace, select-replace, and
     address: "Beach Road, Nagapattinam, Tamil Nadu - 611001",
     isAdmin: false,
   };
+  const userWithoutPin = {
+    _id: "cust_pin_2",
+    username: "NoPinUser",
+    email: "nopin@example.com",
+    address: "Velankanni",
+    isAdmin: false,
+  };
 
-  const view = renderWithAppProviders(<ProductDetails />, {
-    route: "/product/pin_test_prod_1",
-    authOverrides: { token: "cust-tok", user: savedUser },
-  });
+  // A. Guest starts empty; Logged-in user without pincode stays empty
+  const { unmount: unmountGuest } = renderWithAppProviders(
+    <Routes>
+      <Route path="/product/:id" element={<ProductDetails />} />
+    </Routes>,
+    { route: "/product/pin_test_prod_1" }
+  );
+  const guestPin = await screen.findByLabelText(/Enter 6-digit delivery PIN code/i);
+  expect(guestPin.value).toBe("");
+  unmountGuest();
 
-  // 1. Prefills user's saved pincode initially
+  const { unmount: unmountNoPin } = renderWithAppProviders(
+    <Routes>
+      <Route path="/product/:id" element={<ProductDetails />} />
+    </Routes>,
+    { route: "/product/pin_test_prod_1", authOverrides: { token: "tok2", user: userWithoutPin } }
+  );
+  const noPinInput = await screen.findByLabelText(/Enter 6-digit delivery PIN code/i);
+  expect(noPinInput.value).toBe("");
+  unmountNoPin();
+
+  // B. Late-loading auth user (null -> partial -> full with saved pincode) prefills once
+  let authState = {
+    user: null,
+    token: null,
+    login: jest.fn(),
+    logout: jest.fn(),
+    updateUser: jest.fn(),
+    authLoaded: false,
+    cartCount: 0,
+    setCartCount: jest.fn(),
+  };
+  const renderStatefulProduct = (route = "/product/pin_test_prod_1") =>
+    render(
+      <MemoryRouter initialEntries={[route]}>
+        <AuthContext.Provider value={authState}>
+          <ModalProvider>
+            <CatalogProvider>
+              <Routes>
+                <Route path="/product/:id" element={<ProductDetails />} />
+              </Routes>
+            </CatalogProvider>
+          </ModalProvider>
+        </AuthContext.Provider>
+      </MemoryRouter>
+    );
+
+  const { rerender, unmount: unmountLateAuth } = renderStatefulProduct();
   const pinInput = await screen.findByLabelText(/Enter 6-digit delivery PIN code/i);
+  expect(pinInput.value).toBe("");
+
+  authState = { ...authState, token: "tok1", user: { email: savedUser.email }, authLoaded: true };
+  rerender(
+    <MemoryRouter initialEntries={["/product/pin_test_prod_1"]}>
+      <AuthContext.Provider value={authState}>
+        <ModalProvider>
+          <CatalogProvider>
+            <Routes>
+              <Route path="/product/:id" element={<ProductDetails />} />
+            </Routes>
+          </CatalogProvider>
+        </ModalProvider>
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+  expect(pinInput.value).toBe("");
+
+  authState = { ...authState, user: savedUser };
+  rerender(
+    <MemoryRouter initialEntries={["/product/pin_test_prod_1"]}>
+      <AuthContext.Provider value={authState}>
+        <ModalProvider>
+          <CatalogProvider>
+            <Routes>
+              <Route path="/product/:id" element={<ProductDetails />} />
+            </Routes>
+          </CatalogProvider>
+        </ModalProvider>
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
   await waitFor(() => expect(pinInput.value).toBe("611001"));
 
-  // Check estimate for 611001
+  // C. Check 611001, then delete digit-by-digit via Backspace without old pin returning
   fireEvent.click(screen.getByRole("button", { name: "Check" }));
   expect(await screen.findByText(/Estimated delivery to/i)).toHaveTextContent(/3–5 days/i);
 
-  // 2. Repeated backspace down to empty leaves input empty without restoring 611001
-  let current = "611001";
-  while (current.length > 0) {
-    current = current.slice(0, -1);
-    fireEvent.change(pinInput, { target: { value: current } });
-    expect(pinInput.value).toBe(current);
+  let curr = "611001";
+  while (curr.length > 0) {
+    curr = curr.slice(0, -1);
+    fireEvent.change(pinInput, { target: { value: curr } });
+    expect(pinInput.value).toBe(curr);
   }
   expect(pinInput.value).toBe("");
-  // Previous estimate and messages were cleared cleanly
   expect(screen.queryByText(/Estimated delivery to/i)).not.toBeInTheDocument();
 
-  // 3. Enter 600001 after clearing
-  fireEvent.change(pinInput, { target: { value: "600001" } });
-  expect(pinInput.value).toBe("600001");
+  // D. Even if user object updates later or customer switches to Product B, cleared pin stays empty!
+  fireEvent.click(screen.getByRole("link", { name: /Brass Shrine Lamp/i }));
+  expect(await screen.findByRole("heading", { name: "Brass Shrine Lamp" })).toBeInTheDocument();
+  expect(screen.getByLabelText(/Enter 6-digit delivery PIN code/i).value).toBe("");
+
+  // E. Slow API response from 600001 must NOT overwrite if user clears or checks 500001 before resolve
+  const switchedInput = screen.getByLabelText(/Enter 6-digit delivery PIN code/i);
+  fireEvent.change(switchedInput, { target: { value: "600001" } });
   fireEvent.click(screen.getByRole("button", { name: "Check" }));
-  expect(await screen.findByText(/Estimated delivery to/i)).toHaveTextContent(/5–7 days/i);
 
-  // 4. Clear button removes input AND clears previous estimate without API call
-  const callsBeforeClear = API.post.mock.calls.length;
+  // Clear while 600001 is still pending, then enter 500001 and check
   fireEvent.click(screen.getByRole("button", { name: "Clear pincode" }));
-  expect(pinInput.value).toBe("");
-  expect(screen.queryByText(/Estimated delivery to/i)).not.toBeInTheDocument();
-  expect(API.post.mock.calls.length).toBe(callsBeforeClear);
-
-  // 5. Select-all & replace with 500001 directly
-  fireEvent.change(pinInput, { target: { value: "500001" } });
-  expect(pinInput.value).toBe("500001");
+  expect(switchedInput.value).toBe("");
+  fireEvent.change(switchedInput, { target: { value: "500001" } });
   fireEvent.click(screen.getByRole("button", { name: "Check" }));
   expect(await screen.findByText(/Estimated delivery to/i)).toHaveTextContent(/6–8 days/i);
 
-  // 6. Incomplete pincode clears stale estimate & shows validation error without calling API
-  const callsBeforeIncomplete = API.post.mock.calls.length;
-  fireEvent.change(pinInput, { target: { value: "6000" } });
-  expect(screen.queryByText(/Estimated delivery to/i)).not.toBeInTheDocument();
+  // Now resolve the stale slow 600001 lookup -> must be ignored!
+  slowResolve({
+    data: { available: true, pincode: "600001", zoneName: "Rest of Tamil Nadu", label: "5–7 days" },
+  });
+  await Promise.resolve();
+  expect(switchedInput.value).toBe("500001");
+  expect(screen.getByText(/Estimated delivery to/i)).toHaveTextContent(/500001/);
+
+  // F. Failed API request + Clear removes error without restoring 611001
+  fireEvent.change(switchedInput, { target: { value: "400001" } });
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Invalid test pincode/i);
+  fireEvent.click(screen.getByRole("button", { name: "Clear pincode" }));
+  expect(switchedInput.value).toBe("");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+  // G. Incomplete/empty submit does not call API
+  const callsBeforeBadPin = API.post.mock.calls.length;
+  fireEvent.change(switchedInput, { target: { value: "6000" } });
   fireEvent.click(screen.getByRole("button", { name: "Check" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(/valid 6-digit Indian PIN code/i);
-  expect(API.post.mock.calls.length).toBe(callsBeforeIncomplete);
+  expect(API.post.mock.calls.length).toBe(callsBeforeBadPin);
 
-  // 7. Page refresh re-applies saved user PIN initially
-  view.unmount();
-  renderWithAppProviders(<ProductDetails />, {
-    route: "/product/pin_test_prod_1",
-    authOverrides: { token: "cust-tok", user: savedUser },
-  });
+  // H. Logout clears cleanly; full page refresh (fresh mount) re-prefills saved user PIN
+  authState = { ...authState, user: null, token: null };
+  rerender(
+    <MemoryRouter initialEntries={["/product/pin_test_prod_2"]}>
+      <AuthContext.Provider value={authState}>
+        <ModalProvider>
+          <CatalogProvider>
+            <Routes>
+              <Route path="/product/:id" element={<ProductDetails />} />
+            </Routes>
+          </CatalogProvider>
+        </ModalProvider>
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText(/Enter 6-digit delivery PIN code/i).value).toBe("")
+  );
+  unmountLateAuth();
+
+  const { unmount: unmountRefreshed } = renderWithAppProviders(
+    <Routes>
+      <Route path="/product/:id" element={<ProductDetails />} />
+    </Routes>,
+    { route: "/product/pin_test_prod_1", authOverrides: { token: "tok1", user: savedUser } }
+  );
   const refreshedInput = await screen.findByLabelText(/Enter 6-digit delivery PIN code/i);
   await waitFor(() => expect(refreshedInput.value).toBe("611001"));
+  unmountRefreshed();
 });

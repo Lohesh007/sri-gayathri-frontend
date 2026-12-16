@@ -56,20 +56,34 @@ const ProductDetails = () => {
   const estimateCacheRef = useRef(new Map());
   const hasEditedPincodeRef = useRef(false);
   const prefilledUserKeyRef = useRef("");
+  const wasAuthenticatedRef = useRef(Boolean(user?._id || user?.id || user?.email));
   const lookupSeqRef = useRef(0);
+  const pincodeInputRef = useRef(null);
 
   useEffect(() => {
     const userKey = user?._id || user?.id || user?.email || "";
     if (!userKey) {
-      prefilledUserKeyRef.current = "";
+      if (wasAuthenticatedRef.current) {
+        wasAuthenticatedRef.current = false;
+        prefilledUserKeyRef.current = "";
+        hasEditedPincodeRef.current = false;
+        lookupSeqRef.current += 1;
+        setPincodeInput("");
+        setSelectedState("");
+        setSelectedDistrict("");
+        setShowLocationFallback(false);
+        setDeliveryState({ status: "idle", data: null, error: "" });
+      }
       return;
     }
+
+    wasAuthenticatedRef.current = true;
     if (hasEditedPincodeRef.current || prefilledUserKeyRef.current === userKey) {
       return;
     }
     const savedPin = user?.pincode || extractIndianPincode(user?.address || "");
-    prefilledUserKeyRef.current = userKey;
     if (savedPin) {
+      prefilledUserKeyRef.current = userKey;
       setPincodeInput(savedPin);
     }
   }, [user]);
@@ -95,6 +109,7 @@ const ProductDetails = () => {
     setSelectedDistrict("");
     setShowLocationFallback(false);
     resetDeliveryEstimateState();
+    pincodeInputRef.current?.focus?.();
   };
 
   const ensureZoneCatalog = async () => {
@@ -237,6 +252,8 @@ const ProductDetails = () => {
     window.scrollTo(0, 0);
     setActiveImgIndex(0);
     setQty(1);
+    lookupSeqRef.current += 1;
+    setDeliveryState((prev) => (prev.status === "loading" ? { status: "idle", data: null, error: "" } : prev));
     let active = true;
 
     const fetchProduct = async () => {
@@ -595,6 +612,7 @@ const ProductDetails = () => {
                 <div className="pincode-input-wrap">
                   <MapPinIcon size={14} aria-hidden="true" />
                   <input
+                    ref={pincodeInputRef}
                     id="product-delivery-pincode"
                     type="text"
                     inputMode="numeric"
