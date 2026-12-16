@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import API from "../api";
 import { useCatalog } from "../context/CatalogContext";
 import {
+  FALLBACK_IMAGE,
   STORE_FULL_NAME,
   STORE_LOCATION,
   getSafeImageSrc,
@@ -100,6 +101,7 @@ const Home = () => {
   const { products } = useCatalog();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [homepageResolved, setHomepageResolved] = useState(null);
+  const [brokenImageSrcs, setBrokenImageSrcs] = useState({});
 
   // Touch swipe state for mobile cover carousel
   const [touchStart, setTouchStart] = useState(0);
@@ -269,6 +271,15 @@ const Home = () => {
   const activeMrpNum = parsePriceValue(activeCover?.mrp);
   const coverSavings = activeMrpNum > activePriceNum ? activeMrpNum - activePriceNum : 0;
   const displayDescription = getHeroShortDescription(activeCover);
+  const activeCoverSrc = getSafeImageSrc(activeCover?.img || activeCover?.image);
+  const isFallbackImage =
+    activeCoverSrc === FALLBACK_IMAGE || Boolean(brokenImageSrcs[activeCoverSrc]);
+
+  const handleHeroImageError = (src) => (e) => {
+    handleImageFallback(e);
+    if (!src) return;
+    setBrokenImageSrcs((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+  };
 
   const handlePrevSlide = () => {
     if (!carouselEnabled) return;
@@ -290,13 +301,57 @@ const Home = () => {
           onTouchMove={carouselEnabled ? handleTouchMove : undefined}
           onTouchEnd={carouselEnabled ? handleTouchEnd : undefined}
         >
-          <div className="hero-left-panel">
+          {/* Mobile-only subtle maroon & antique-gold corner waves (hidden on desktop) */}
+          <svg
+            className="hero-mobile-corner-tl"
+            viewBox="0 0 120 74"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M0 0 H112 C80 18 44 38 0 68 Z"
+              fill="#6D121F"
+            />
+            <path
+              d="M0 0 H82 C54 14 28 30 0 50 Z"
+              fill="#540C16"
+            />
+            <path
+              d="M112 1 C78 19 43 39 1 68"
+              stroke="#C89E4C"
+              strokeWidth="2.5"
+            />
+          </svg>
+          <svg
+            className="hero-mobile-corner-br"
+            viewBox="0 0 190 78"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M4 78 C64 68 124 44 190 0 V78 Z"
+              fill="#6D121F"
+            />
+            <path
+              d="M44 78 C98 68 144 48 190 16 V78 Z"
+              fill="#540C16"
+            />
+            <path
+              d="M4 77 C64 67 124 43 189 1"
+              stroke="#C89E4C"
+              strokeWidth="2.5"
+            />
+          </svg>
+
+          <div className="hero-left-panel" data-image-fallback={isFallbackImage ? "true" : "false"}>
             <Link to={getProductRoute(activeCover)} className="hero-left-image cover-img-box">
               <img
-                src={getSafeImageSrc(activeCover.img || activeCover.image)}
+                key={activeCoverSrc}
+                src={activeCoverSrc}
                 alt={activeCover.name}
                 className="cover-product-img"
-                onError={handleImageFallback}
+                data-image-fallback={isFallbackImage ? "true" : "false"}
+                onError={handleHeroImageError(activeCoverSrc)}
               />
             </Link>
           </div>
@@ -318,7 +373,10 @@ const Home = () => {
 
             <div className="hero-meta-row">
               <div className="hero-badges-left">
-                <span className="hero-mode-pill">{heroBadgeLabel}</span>
+                <span className="hero-mode-pill">
+                  <span className="hero-mobile-pill-icon" aria-hidden="true">✝</span>
+                  {heroBadgeLabel}
+                </span>
                 {activeCover.badge && (
                   <span className="cover-badge">{activeCover.badge}</span>
                 )}
@@ -331,6 +389,11 @@ const Home = () => {
             </div>
 
             <h1 className="cover-title">{activeCover.name}</h1>
+            <div className="hero-mobile-divider" aria-hidden="true">
+              <span className="hero-mobile-divider-line" />
+              <span className="hero-mobile-divider-ornament">✦</span>
+              <span className="hero-mobile-divider-line" />
+            </div>
             <p className="cover-description">{displayDescription}</p>
 
             <div className="cover-price-row">
@@ -351,7 +414,9 @@ const Home = () => {
                 className="hero-shop-btn"
                 onClick={() => navigate(getProductRoute(activeCover))}
               >
-                View Product →
+                View Product{" "}
+                <span className="hero-btn-arrow-desktop" aria-hidden="true">→</span>
+                <span className="hero-btn-arrow-mobile" aria-hidden="true">›</span>
               </button>
               <Link to="/products" className="hero-browse-link">
                 Browse Catalog
@@ -365,7 +430,7 @@ const Home = () => {
           <div className="carousel-dots-container">
             <button
               type="button"
-              className="hero-nav-arrow"
+              className="hero-nav-arrow hero-nav-arrow--prev"
               onClick={handlePrevSlide}
               aria-label="Previous featured item"
             >
@@ -385,7 +450,7 @@ const Home = () => {
             </div>
             <button
               type="button"
-              className="hero-nav-arrow"
+              className="hero-nav-arrow hero-nav-arrow--next"
               onClick={handleNextSlide}
               aria-label="Next featured item"
             >
