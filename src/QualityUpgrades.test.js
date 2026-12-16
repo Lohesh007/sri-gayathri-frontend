@@ -1829,6 +1829,258 @@ test("Admin Homepage Management independently edits, reorders, adds, deletes, pr
   expect(persistedDbState.popularProductIds).toEqual([p2._id, p4._id]);
 });
 
+test("ProductDetails pincode handles guest, saved/unsaved user, late auth load, logout, backspace/select-delete/clear, product switch, slow & failed API without restoring cleared pincode", async () => {
+  const prodA = {
+    _id: "pin_test_prod_1",
+    name: "Velankanni Rosary",
+    category: "Rosaries",
+    price: 250,
+    mrp: 300,
+    stock: 10,
+    image: "https://example.com/rosary.jpg",
+    description: "Handcrafted rosary.",
+    reviews: [],
+  };
+  const prodB = {
+    _id: "pin_test_prod_2",
+    name: "Brass Shrine Lamp",
+    category: "Lights",
+    price: 550,
+    mrp: 700,
+    stock: 8,
+    image: "https://example.com/lamp.jpg",
+    description: "Traditional shrine lamp.",
+    reviews: [],
+  };
+
+  API.get.mockImplementation((url) => {
+    if (url.startsWith("/products/pin_test_prod_2")) return Promise.resolve({ data: prodB });
+    if (url.startsWith("/products/")) return Promise.resolve({ data: prodA });
+    if (url === "/products") return Promise.resolve({ data: [prodA, prodB] });
+    return Promise.resolve({ data: {} });
+  });
+
+  let slowResolve = null;
+  API.post.mockImplementation((url, body) => {
+    if (url === "/orders/delivery-estimate") {
+      if (body.pincode === "611001") {
+        return Promise.resolve({
+          data: {
+            available: true,
+            pincode: "611001",
+            zoneName: "Nagapattinam & Nearby Districts",
+            label: "3–5 days",
+            district: "Nagapattinam",
+            state: "Tamil Nadu",
+          },
+        });
+      }
+      if (body.pincode === "600001") {
+        return new Promise((resolve) => {
+          slowResolve = resolve;
+        });
+      }
+      if (body.pincode === "500001") {
+        return Promise.resolve({
+          data: {
+            available: true,
+            pincode: "500001",
+            zoneName: "Nearby States",
+            label: "6–8 days",
+            district: "Hyderabad",
+            state: "Telangana",
+          },
+        });
+      }
+      if (body.pincode === "400001") {
+        return Promise.reject({ response: { status: 400, data: { reason: "INVALID_PINCODE", message: "Invalid test pincode" } } });
+      }
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  const savedUser = {
+    _id: "cust_pin_1",
+    username: "Devotee",
+    email: "devotee@example.com",
+    address: "Beach Road, Nagapattinam, Tamil Nadu - 611001",
+    isAdmin: false,
+  };
+  const userWithoutPin = {
+    _id: "cust_pin_2",
+    username: "NoPinUser",
+    email: "nopin@example.com",
+    address: "Velankanni",
+    isAdmin: false,
+  };
+
+  // A. Guest starts empty; Logged-in user without pincode stays empty
+  const { unmount: unmountGuest } = renderWithAppProviders(
+    <Routes>
+      <Route path="/product/:id" element={<ProductDetails />} />
+    </Routes>,
+    { route: "/product/pin_test_prod_1" }
+  );
+  const guestPin = await screen.findByLabelText(/Enter 6-digit delivery PIN code/i);
+  expect(guestPin.value).toBe("");
+  unmountGuest();
+
+  const { unmount: unmountNoPin } = renderWithAppProviders(
+    <Routes>
+      <Route path="/product/:id" element={<ProductDetails />} />
+    </Routes>,
+    { route: "/product/pin_test_prod_1", authOverrides: { token: "tok2", user: userWithoutPin } }
+  );
+  const noPinInput = await screen.findByLabelText(/Enter 6-digit delivery PIN code/i);
+  expect(noPinInput.value).toBe("");
+  unmountNoPin();
+
+  // B. Late-loading auth user (null -> partial -> full with saved pincode) prefills once
+  let authState = {
+    user: null,
+    token: null,
+    login: jest.fn(),
+    logout: jest.fn(),
+    updateUser: jest.fn(),
+    authLoaded: false,
+    cartCount: 0,
+    setCartCount: jest.fn(),
+  };
+  const renderStatefulProduct = (route = "/product/pin_test_prod_1") =>
+    render(
+      <MemoryRouter initialEntries={[route]}>
+        <AuthContext.Provider value={authState}>
+          <ModalProvider>
+            <CatalogProvider>
+              <Routes>
+                <Route path="/product/:id" element={<ProductDetails />} />
+              </Routes>
+            </CatalogProvider>
+          </ModalProvider>
+        </AuthContext.Provider>
+      </MemoryRouter>
+    );
+
+  const { rerender, unmount: unmountLateAuth } = renderStatefulProduct();
+  const pinInput = await screen.findByLabelText(/Enter 6-digit delivery PIN code/i);
+  expect(pinInput.value).toBe("");
+
+  authState = { ...authState, token: "tok1", user: { email: savedUser.email }, authLoaded: true };
+  rerender(
+    <MemoryRouter initialEntries={["/product/pin_test_prod_1"]}>
+      <AuthContext.Provider value={authState}>
+        <ModalProvider>
+          <CatalogProvider>
+            <Routes>
+              <Route path="/product/:id" element={<ProductDetails />} />
+            </Routes>
+          </CatalogProvider>
+        </ModalProvider>
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+  expect(pinInput.value).toBe("");
+
+  authState = { ...authState, user: savedUser };
+  rerender(
+    <MemoryRouter initialEntries={["/product/pin_test_prod_1"]}>
+      <AuthContext.Provider value={authState}>
+        <ModalProvider>
+          <CatalogProvider>
+            <Routes>
+              <Route path="/product/:id" element={<ProductDetails />} />
+            </Routes>
+          </CatalogProvider>
+        </ModalProvider>
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+  await waitFor(() => expect(pinInput.value).toBe("611001"));
+
+  // C. Check 611001, then delete digit-by-digit via Backspace without old pin returning
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByText(/Estimated delivery to/i)).toHaveTextContent(/3–5 days/i);
+
+  let curr = "611001";
+  while (curr.length > 0) {
+    curr = curr.slice(0, -1);
+    fireEvent.change(pinInput, { target: { value: curr } });
+    expect(pinInput.value).toBe(curr);
+  }
+  expect(pinInput.value).toBe("");
+  expect(screen.queryByText(/Estimated delivery to/i)).not.toBeInTheDocument();
+
+  // D. Even if user object updates later or customer switches to Product B, cleared pin stays empty!
+  fireEvent.click(screen.getByRole("link", { name: /Brass Shrine Lamp/i }));
+  expect(await screen.findByRole("heading", { name: "Brass Shrine Lamp" })).toBeInTheDocument();
+  expect(screen.getByLabelText(/Enter 6-digit delivery PIN code/i).value).toBe("");
+
+  // E. Slow API response from 600001 must NOT overwrite if user clears or checks 500001 before resolve
+  const switchedInput = screen.getByLabelText(/Enter 6-digit delivery PIN code/i);
+  fireEvent.change(switchedInput, { target: { value: "600001" } });
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+
+  // Clear while 600001 is still pending, then enter 500001 and check
+  fireEvent.click(screen.getByRole("button", { name: "Clear pincode" }));
+  expect(switchedInput.value).toBe("");
+  fireEvent.change(switchedInput, { target: { value: "500001" } });
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByText(/Estimated delivery to/i)).toHaveTextContent(/6–8 days/i);
+
+  // Now resolve the stale slow 600001 lookup -> must be ignored!
+  slowResolve({
+    data: { available: true, pincode: "600001", zoneName: "Rest of Tamil Nadu", label: "5–7 days" },
+  });
+  await Promise.resolve();
+  expect(switchedInput.value).toBe("500001");
+  expect(screen.getByText(/Estimated delivery to/i)).toHaveTextContent(/500001/);
+
+  // F. Failed API request + Clear removes error without restoring 611001
+  fireEvent.change(switchedInput, { target: { value: "400001" } });
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Invalid test pincode/i);
+  fireEvent.click(screen.getByRole("button", { name: "Clear pincode" }));
+  expect(switchedInput.value).toBe("");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+  // G. Incomplete/empty submit does not call API
+  const callsBeforeBadPin = API.post.mock.calls.length;
+  fireEvent.change(switchedInput, { target: { value: "6000" } });
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/valid 6-digit Indian PIN code/i);
+  expect(API.post.mock.calls.length).toBe(callsBeforeBadPin);
+
+  // H. Logout clears cleanly; full page refresh (fresh mount) re-prefills saved user PIN
+  authState = { ...authState, user: null, token: null };
+  rerender(
+    <MemoryRouter initialEntries={["/product/pin_test_prod_2"]}>
+      <AuthContext.Provider value={authState}>
+        <ModalProvider>
+          <CatalogProvider>
+            <Routes>
+              <Route path="/product/:id" element={<ProductDetails />} />
+            </Routes>
+          </CatalogProvider>
+        </ModalProvider>
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText(/Enter 6-digit delivery PIN code/i).value).toBe("")
+  );
+  unmountLateAuth();
+
+  const { unmount: unmountRefreshed } = renderWithAppProviders(
+    <Routes>
+      <Route path="/product/:id" element={<ProductDetails />} />
+    </Routes>,
+    { route: "/product/pin_test_prod_1", authOverrides: { token: "tok1", user: savedUser } }
+  );
+  const refreshedInput = await screen.findByLabelText(/Enter 6-digit delivery PIN code/i);
+  await waitFor(() => expect(refreshedInput.value).toBe("611001"));
+  unmountRefreshed();
+});
+
 test("Documents the 1200x1500 (4:5) hero image standard without adding image-resizing controls", () => {
   const fs = require("fs");
   const path = require("path");
