@@ -54,13 +54,48 @@ const ProductDetails = () => {
   const [zoneCatalog, setZoneCatalog] = useState(null);
   const [deliveryState, setDeliveryState] = useState({ status: "idle", data: null, error: "" });
   const estimateCacheRef = useRef(new Map());
+  const hasEditedPincodeRef = useRef(false);
+  const prefilledUserKeyRef = useRef("");
+  const lookupSeqRef = useRef(0);
 
   useEffect(() => {
+    const userKey = user?._id || user?.id || user?.email || "";
+    if (!userKey) {
+      prefilledUserKeyRef.current = "";
+      return;
+    }
+    if (hasEditedPincodeRef.current || prefilledUserKeyRef.current === userKey) {
+      return;
+    }
     const savedPin = user?.pincode || extractIndianPincode(user?.address || "");
-    if (savedPin && !pincodeInput) {
+    prefilledUserKeyRef.current = userKey;
+    if (savedPin) {
       setPincodeInput(savedPin);
     }
-  }, [user, pincodeInput]);
+  }, [user]);
+
+  const resetDeliveryEstimateState = () => {
+    lookupSeqRef.current += 1;
+    setDeliveryState({ status: "idle", data: null, error: "" });
+  };
+
+  const handlePincodeInputChange = (e) => {
+    hasEditedPincodeRef.current = true;
+    const sanitized = e.target.value.replace(/\D/g, "").slice(0, 6);
+    setPincodeInput(sanitized);
+    if (sanitized !== pincodeInput) {
+      resetDeliveryEstimateState();
+    }
+  };
+
+  const handleClearPincode = () => {
+    hasEditedPincodeRef.current = true;
+    setPincodeInput("");
+    setSelectedState("");
+    setSelectedDistrict("");
+    setShowLocationFallback(false);
+    resetDeliveryEstimateState();
+  };
 
   const ensureZoneCatalog = async () => {
     if (zoneCatalog) return;
@@ -75,6 +110,8 @@ const ProductDetails = () => {
   };
 
   const runDeliveryLookup = async ({ pincode = "", state = "", district = "" }) => {
+    const lookupSeq = lookupSeqRef.current + 1;
+    lookupSeqRef.current = lookupSeq;
     const cacheKey = `${pincode}|${state}|${district}`;
     const cached = estimateCacheRef.current.get(cacheKey);
     if (cached) {
@@ -90,6 +127,7 @@ const ProductDetails = () => {
       if (district) payload.district = district;
 
       const res = await API.post("/orders/delivery-estimate", payload);
+      if (lookupSeqRef.current !== lookupSeq) return;
       const data = res?.data || null;
       if (data?.available) {
         estimateCacheRef.current.set(cacheKey, data);
@@ -104,6 +142,7 @@ const ProductDetails = () => {
       }
       setDeliveryState({ status: "ready", data, error: "" });
     } catch (err) {
+      if (lookupSeqRef.current !== lookupSeq) return;
       setShowLocationFallback(true);
       ensureZoneCatalog();
       const errData = err?.response?.data;
@@ -561,9 +600,20 @@ const ProductDetails = () => {
                     inputMode="numeric"
                     maxLength={6}
                     value={pincodeInput}
-                    onChange={(e) => setPincodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    onChange={handlePincodeInputChange}
                     placeholder="Enter 6-digit PIN (e.g. 600001)"
                   />
+                  {pincodeInput && (
+                    <button
+                      type="button"
+                      className="pincode-clear-btn"
+                      onClick={handleClearPincode}
+                      aria-label="Clear pincode"
+                      title="Clear pincode"
+                    >
+                      ×
+                    </button>
+                  )}
                 </div>
                 <button
                   type="submit"

@@ -434,6 +434,30 @@
   outline: none;
 }
 
+.pincode-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(122, 34, 48, 0.12);
+  color: var(--color-brand-primary);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.pincode-clear-btn:hover {
+  background: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+}
+
 .pincode-check-btn {
   padding: 8px 14px;
   border-radius: var(--radius-sm);

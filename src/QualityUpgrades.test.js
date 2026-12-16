@@ -1454,3 +1454,133 @@ test("Admin Homepage Management curates, reorders, removes, and saves manual New
     })
   );
 });
+
+test("ProductDetails pincode stays cleared across backspace, select-replace, and Clear button without restoring saved user pincode", async () => {
+  const prod = {
+    _id: "pin_test_prod_1",
+    name: "Velankanni Rosary",
+    category: "Rosaries",
+    price: 250,
+    mrp: 300,
+    stock: 10,
+    image: "https://example.com/rosary.jpg",
+    description: "Handcrafted rosary.",
+    reviews: [],
+  };
+
+  API.get.mockImplementation((url) => {
+    if (url.startsWith("/products/")) return Promise.resolve({ data: prod });
+    if (url === "/products") return Promise.resolve({ data: [prod] });
+    return Promise.resolve({ data: {} });
+  });
+
+  API.post.mockImplementation((url, body) => {
+    if (url === "/orders/delivery-estimate") {
+      if (body.pincode === "611001") {
+        return Promise.resolve({
+          data: {
+            available: true,
+            pincode: "611001",
+            zoneName: "Nagapattinam & Nearby Districts",
+            label: "3–5 days",
+            district: "Nagapattinam",
+            state: "Tamil Nadu",
+          },
+        });
+      }
+      if (body.pincode === "600001") {
+        return Promise.resolve({
+          data: {
+            available: true,
+            pincode: "600001",
+            zoneName: "Rest of Tamil Nadu",
+            label: "5–7 days",
+            district: "Chennai",
+            state: "Tamil Nadu",
+          },
+        });
+      }
+      if (body.pincode === "500001") {
+        return Promise.resolve({
+          data: {
+            available: true,
+            pincode: "500001",
+            zoneName: "Nearby States",
+            label: "6–8 days",
+            district: "Hyderabad",
+            state: "Telangana",
+          },
+        });
+      }
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  const savedUser = {
+    _id: "cust_pin_1",
+    username: "Devotee",
+    email: "devotee@example.com",
+    address: "Beach Road, Nagapattinam, Tamil Nadu - 611001",
+    isAdmin: false,
+  };
+
+  const view = renderWithAppProviders(<ProductDetails />, {
+    route: "/product/pin_test_prod_1",
+    authOverrides: { token: "cust-tok", user: savedUser },
+  });
+
+  // 1. Prefills user's saved pincode initially
+  const pinInput = await screen.findByLabelText(/Enter 6-digit delivery PIN code/i);
+  await waitFor(() => expect(pinInput.value).toBe("611001"));
+
+  // Check estimate for 611001
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByText(/Estimated delivery to/i)).toHaveTextContent(/3–5 days/i);
+
+  // 2. Repeated backspace down to empty leaves input empty without restoring 611001
+  let current = "611001";
+  while (current.length > 0) {
+    current = current.slice(0, -1);
+    fireEvent.change(pinInput, { target: { value: current } });
+    expect(pinInput.value).toBe(current);
+  }
+  expect(pinInput.value).toBe("");
+  // Previous estimate and messages were cleared cleanly
+  expect(screen.queryByText(/Estimated delivery to/i)).not.toBeInTheDocument();
+
+  // 3. Enter 600001 after clearing
+  fireEvent.change(pinInput, { target: { value: "600001" } });
+  expect(pinInput.value).toBe("600001");
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByText(/Estimated delivery to/i)).toHaveTextContent(/5–7 days/i);
+
+  // 4. Clear button removes input AND clears previous estimate without API call
+  const callsBeforeClear = API.post.mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: "Clear pincode" }));
+  expect(pinInput.value).toBe("");
+  expect(screen.queryByText(/Estimated delivery to/i)).not.toBeInTheDocument();
+  expect(API.post.mock.calls.length).toBe(callsBeforeClear);
+
+  // 5. Select-all & replace with 500001 directly
+  fireEvent.change(pinInput, { target: { value: "500001" } });
+  expect(pinInput.value).toBe("500001");
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByText(/Estimated delivery to/i)).toHaveTextContent(/6–8 days/i);
+
+  // 6. Incomplete pincode clears stale estimate & shows validation error without calling API
+  const callsBeforeIncomplete = API.post.mock.calls.length;
+  fireEvent.change(pinInput, { target: { value: "6000" } });
+  expect(screen.queryByText(/Estimated delivery to/i)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/valid 6-digit Indian PIN code/i);
+  expect(API.post.mock.calls.length).toBe(callsBeforeIncomplete);
+
+  // 7. Page refresh re-applies saved user PIN initially
+  view.unmount();
+  renderWithAppProviders(<ProductDetails />, {
+    route: "/product/pin_test_prod_1",
+    authOverrides: { token: "cust-tok", user: savedUser },
+  });
+  const refreshedInput = await screen.findByLabelText(/Enter 6-digit delivery PIN code/i);
+  await waitFor(() => expect(refreshedInput.value).toBe("611001"));
+});
