@@ -185,3 +185,12 @@ export const resolveCategoryDisplay = (entry) => {
     productCount: typeof entry?.productCount === "number" ? entry.productCount : null,
   };
 };
+
+export const HERO_IMAGE_STANDARD = {
+  width: 1200,
+  height: 1500,
+  aspectRatio: "4:5",
+  backgroundColor: "#FAF1E2",
+  productCoverage: "80–85%",
+  note: "Prepare hero images externally at 1200 × 1500 px (4:5 portrait) on a warm ivory background with the product centred at ~80–85% height.",
+};

@@ -18,6 +18,8 @@ import Footer from "./components/Footer";
 import Login from "./pages/Login";
 import About from "./pages/About";
 import Admin from "./pages/Admin";
+import { FALLBACK_IMAGE } from "./utils/productHelpers";
+import { HERO_IMAGE_STANDARD } from "./utils/homepageDefaults";
 
 jest.mock("react-router-dom", () => {
   if (!global.TextEncoder) {
@@ -2077,4 +2079,115 @@ test("ProductDetails pincode handles guest, saved/unsaved user, late auth load, 
   const refreshedInput = await screen.findByLabelText(/Enter 6-digit delivery PIN code/i);
   await waitFor(() => expect(refreshedInput.value).toBe("611001"));
   unmountRefreshed();
+});
+
+test("Documents the 1200x1500 (4:5) hero image standard without adding image-resizing controls", () => {
+  const fs = require("fs");
+  const path = require("path");
+  expect(HERO_IMAGE_STANDARD.width).toBe(1200);
+  expect(HERO_IMAGE_STANDARD.height).toBe(1500);
+  expect(HERO_IMAGE_STANDARD.aspectRatio).toBe("4:5");
+  expect(fs.existsSync(path.join(process.cwd(), "docs", "HERO_IMAGE_STANDARD.md"))).toBe(true);
+
+  const homeCss = fs.readFileSync(path.join(process.cwd(), "src", "styles", "Home.css"), "utf8");
+  const baseBlock = homeCss.split("@media (max-width: 1024px)")[0] || "";
+  expect(baseBlock).toMatch(/max-width:\s*1120px/);
+  expect(baseBlock).toMatch(/hero-mobile-corner-tl[\s\S]*display:\s*block/);
+  expect(baseBlock).toMatch(/hero-left-panel[\s\S]*order:\s*2[\s\S]*background:\s*transparent/);
+  expect(baseBlock).toMatch(/\.cover-img-box\s*\{[\s\S]*border:\s*none[\s\S]*background:\s*transparent/);
+  expect(baseBlock).toMatch(/object-fit:\s*contain/);
+  expect(baseBlock).toMatch(/mask-image:\s*radial-gradient/);
+  expect(baseBlock).toMatch(/hero-right-text[\s\S]*order:\s*1/);
+  expect(homeCss).toContain("@media (max-width: 820px)");
+  expect(homeCss).toContain("@media (max-width: 640px)");
+  expect(homeCss).toContain("@media (max-width: 480px)");
+});
+
+test("Home hero renders consistent slides with clean broken-image fallback recovery across navigation", async () => {
+  API.get.mockImplementation((url) => {
+    if (url === "/homepage") {
+      return Promise.resolve({
+        data: {
+          resolved: {
+            heroMode: "featured",
+            heroLabel: "Featured Product",
+            carouselEnabled: true,
+            slideCount: 4,
+            heroSlides: [
+              {
+                cardId: "hero-card-1",
+                _id: "img_p1",
+                heroLabel: "Square Pick",
+                name: "Square Rosary",
+                description: "Balanced square photo",
+                image: "https://example.com/square.jpg",
+                price: 200,
+                mrp: 250,
+                category: "Rosaries",
+              },
+              {
+                cardId: "hero-card-2",
+                _id: "img_p2",
+                heroLabel: "Portrait Statue",
+                name: "Tall Statue",
+                description: "Portrait 4:5 statue",
+                image: "https://example.com/portrait.jpg",
+                price: 1200,
+                mrp: 1500,
+                category: "Statues",
+              },
+              {
+                cardId: "hero-card-3",
+                _id: "img_p3",
+                heroLabel: "Banner Promo",
+                name: "Wide Festival Banner",
+                description: "Promotional wide banner",
+                image: "https://example.com/banner.jpg",
+                price: 499,
+                mrp: 650,
+                category: "Others",
+              },
+              {
+                cardId: "hero-card-4",
+                _id: "img_p4",
+                heroLabel: "Broken Test",
+                name: "Cross Fallback Item",
+                description: "Fallback check item",
+                image: "https://example.com/broken-image.jpg",
+                price: 350,
+                mrp: 400,
+                category: "Cross",
+              },
+            ],
+            categories: [],
+          },
+        },
+      });
+    }
+    return Promise.resolve({ data: [] });
+  });
+
+  renderWithAppProviders(<Home />);
+
+  const img1 = await screen.findByAltText("Square Rosary");
+  expect(img1).toHaveAttribute("data-image-fallback", "false");
+
+  const nextBtn = screen.getByRole("button", { name: /Next featured item/i });
+  fireEvent.click(nextBtn);
+  expect(await screen.findByAltText("Tall Statue")).toHaveAttribute("data-image-fallback", "false");
+
+  fireEvent.click(nextBtn);
+  expect(await screen.findByAltText("Wide Festival Banner")).toHaveAttribute("data-image-fallback", "false");
+
+  fireEvent.click(nextBtn);
+  const img4 = await screen.findByAltText("Cross Fallback Item");
+  fireEvent.error(img4);
+  expect(img4).toHaveAttribute("data-image-fallback", "true");
+  expect(img4.getAttribute("src")).toBe(FALLBACK_IMAGE);
+
+  // Advance back to Slide 1 -> fresh img element is NOT stuck on fallback
+  fireEvent.click(nextBtn);
+  const recoveredImg1 = await screen.findByAltText("Square Rosary");
+  expect(recoveredImg1).toHaveAttribute("data-image-fallback", "false");
+  expect(recoveredImg1.getAttribute("src")).toBe("https://example.com/square.jpg");
 });
