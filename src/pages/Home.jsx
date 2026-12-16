@@ -145,8 +145,6 @@ const Home = () => {
       ? Boolean(homepageResolved.carouselEnabled) && coverProducts.length > 1
       : coverProducts.length > 1;
 
-  const heroBadgeLabel = homepageResolved?.heroLabel || "Featured Product";
-
   const categoriesList = useMemo(() => {
     if (Array.isArray(homepageResolved?.categories)) {
       return homepageResolved.categories.map(resolveCategoryDisplay);
@@ -266,6 +264,7 @@ const Home = () => {
 
   const safeSlideIdx = currentSlide < coverProducts.length ? currentSlide : 0;
   const activeCover = coverProducts[safeSlideIdx] || coverProducts[0];
+  const heroBadgeLabel = activeCover?.heroLabel || homepageResolved?.heroLabel || "Featured Product";
   const activePriceNum = parsePriceValue(activeCover?.price);
   const activeMrpNum = parsePriceValue(activeCover?.mrp);
   const coverSavings = activeMrpNum > activePriceNum ? activeMrpNum - activePriceNum : 0;
