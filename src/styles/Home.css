@@ -830,56 +830,151 @@
 }
 
 /* ======================================================
-   MOBILE-FIRST REFINEMENTS (320px - 900px)
+   MOBILE-FIRST REDESIGN (320px - 820px)
+   Desktop (> 820px) remains unchanged above.
    ====================================================== */
 @media (max-width: 820px) {
+  .cover-carousel-wrapper {
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid rgba(109, 18, 31, 0.18);
+    background: var(--color-surface-card);
+    margin-bottom: 24px;
+  }
+
   .hero-section {
     grid-template-columns: 1fr;
     gap: 0;
     padding: 0;
+    border: none;
+    border-radius: 0;
+    background: var(--color-surface-card);
   }
 
   .hero-left-panel {
-    padding: 14px;
+    padding: 0;
+    width: 100%;
+    background: radial-gradient(circle at 50% 48%, #fffdf8 0%, #f6ebda 72%, #ecd8bc 100%);
+    border-bottom: 1px solid rgba(176, 137, 70, 0.3);
+    position: relative;
   }
 
   .hero-left-image,
   .cover-img-box {
-    height: 225px;
+    width: 100%;
+    height: 300px;
     max-height: none;
-    aspect-ratio: auto;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cover-img-box:hover .cover-product-img {
+    transform: none;
+  }
+
+  .cover-product-img {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+  }
+
+  .cover-product-img.hero-mobile-img--portrait-cover {
+    object-fit: cover;
+    object-position: center 22%;
+  }
+
+  .cover-product-img.hero-mobile-img--banner,
+  .cover-product-img.hero-mobile-img--tall {
+    object-fit: contain;
+    object-position: center;
     padding: 8px;
+  }
+
+  .cover-product-img.hero-mobile-img--small {
+    width: auto;
+    height: auto;
+    min-width: 136px;
+    min-height: 136px;
+    max-width: 82%;
+    max-height: 82%;
+    object-fit: contain;
+    border-radius: 10px;
+  }
+
+  .cover-product-img.hero-mobile-img--fallback {
+    object-fit: contain;
+    object-position: center;
+    padding: 12px;
   }
 
   .hero-right-text {
     padding: 16px 18px 18px;
+    background: var(--color-surface-card);
   }
 
   .hero-crest-bar {
     gap: 10px;
     margin-bottom: 10px;
-    padding-bottom: 10px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid rgba(176, 137, 70, 0.25);
   }
 
   .hero-full-logo {
-    width: 104px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center top;
+    border: 1.5px solid rgba(176, 137, 70, 0.55);
+    padding: 0;
+  }
+
+  .hero-crest-labels {
+    flex-direction: row;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 2px 8px;
   }
 
   .hero-crest-kicker {
-    font-size: 16px;
+    font-size: 15.5px;
+    line-height: 1.15;
   }
 
   .hero-crest-sub {
-    font-size: 12px;
+    font-size: 11.5px;
+    letter-spacing: 0.03em;
+  }
+
+  .hero-meta-row {
+    margin-bottom: 8px;
+    gap: 6px 8px;
+  }
+
+  .hero-slide-counter {
+    margin-left: auto;
   }
 
   .cover-title {
     font-size: 22px;
+    line-height: 1.2;
     margin-bottom: 6px;
   }
 
   .cover-description {
     font-size: 13px;
+    line-height: 1.45;
     margin-bottom: 12px;
   }
 
@@ -889,6 +984,22 @@
 
   .cover-price {
     font-size: 24px;
+  }
+
+  .carousel-dots-container {
+    border: none;
+    border-top: 1px solid rgba(109, 18, 31, 0.12);
+    border-radius: 0;
+    background: rgba(246, 237, 223, 0.72);
+    padding: 9px 14px;
+    gap: 14px;
+  }
+
+  .hero-nav-arrow {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    font-size: 18px;
   }
 
   .category-card {
@@ -923,33 +1034,28 @@
     margin-bottom: 12px;
   }
 
-  /* Compact mobile hero keeps product image balanced above the fold */
-  .hero-left-panel {
-    padding: 10px;
-  }
-
   .hero-left-image,
   .cover-img-box {
-    height: 168px;
-    padding: 6px;
+    height: 256px;
   }
 
   .hero-right-text {
-    padding: 12px 12px 14px;
+    padding: 14px 14px 15px;
   }
 
   .hero-crest-bar {
     gap: 8px;
-    padding-bottom: 7px;
-    margin-bottom: 7px;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
   }
 
   .hero-full-logo {
-    width: 72px;
+    width: 36px;
+    height: 36px;
   }
 
   .hero-crest-kicker {
-    font-size: 15px;
+    font-size: 14px;
   }
 
   .hero-crest-sub {
@@ -958,8 +1064,8 @@
   }
 
   .hero-meta-row {
-    gap: 6px 8px;
-    margin-bottom: 6px;
+    gap: 5px 6px;
+    margin-bottom: 7px;
   }
 
   .hero-mode-pill,
@@ -970,24 +1076,24 @@
   }
 
   .cover-title {
-    font-size: 19px;
-    line-height: 1.18;
-    margin-bottom: 4px;
+    font-size: 20.5px;
+    line-height: 1.2;
+    margin-bottom: 5px;
   }
 
   .cover-description {
-    font-size: 12px;
-    line-height: 1.4;
-    margin-bottom: 8px;
+    font-size: 12.5px;
+    line-height: 1.42;
+    margin-bottom: 10px;
   }
 
   .cover-price-row {
     gap: 6px 8px;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
 
   .cover-price {
-    font-size: 21px;
+    font-size: 22px;
   }
 
   .cover-mrp {
@@ -1009,7 +1115,7 @@
   .hero-shop-btn,
   .hero-browse-link {
     width: 100%;
-    min-height: 40px;
+    min-height: 42px;
     padding: 8px 10px;
     font-size: 13px;
     justify-content: center;
@@ -1017,13 +1123,13 @@
   }
 
   .carousel-dots-container {
-    padding: 7px 12px;
-    gap: 10px;
+    padding: 8px 12px;
+    gap: 12px;
   }
 
   .hero-nav-arrow {
-    width: 38px;
-    height: 38px;
+    width: 36px;
+    height: 36px;
     font-size: 17px;
   }
 
@@ -1102,19 +1208,34 @@
   }
 }
 
+@media (max-width: 388px) {
+  .hero-left-image,
+  .cover-img-box {
+    height: 234px;
+  }
+}
+
 @media (max-width: 345px) {
   .hero-left-image,
   .cover-img-box {
-    height: 150px;
-    padding: 4px;
+    height: 210px;
+  }
+
+  .hero-right-text {
+    padding: 12px 12px 14px;
   }
 
   .hero-full-logo {
-    width: 64px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .hero-crest-kicker {
+    font-size: 13px;
   }
 
   .cover-title {
-    font-size: 17.5px;
+    font-size: 18.5px;
   }
 
   .hero-shop-btn,

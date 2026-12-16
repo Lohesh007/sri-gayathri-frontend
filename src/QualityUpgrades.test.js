@@ -18,6 +18,8 @@ import Footer from "./components/Footer";
 import Login from "./pages/Login";
 import About from "./pages/About";
 import Admin from "./pages/Admin";
+import { classifyHeroImageDimensions } from "./utils/heroImageFit";
+import { FALLBACK_IMAGE } from "./utils/productHelpers";
 
 jest.mock("react-router-dom", () => {
   if (!global.TextEncoder) {
@@ -1825,4 +1827,151 @@ test("Admin Homepage Management independently edits, reorders, adds, deletes, pr
   expect(persistedDbState.newArrivalsProductIds).toEqual([p3._id, p1._id]);
   expect(persistedDbState.popularMode).toBe("manual");
   expect(persistedDbState.popularProductIds).toEqual([p2._id, p4._id]);
+});
+
+test("classifyHeroImageDimensions adapts fitting rules across square, portrait, landscape, banner, tall, tiny, and fallback images", () => {
+  expect(classifyHeroImageDimensions({ width: 800, height: 800 })).toMatchObject({
+    mode: "cover",
+    objectFit: "cover",
+    cssClass: "hero-mobile-img--cover",
+  });
+  expect(classifyHeroImageDimensions({ width: 1600, height: 900 })).toMatchObject({
+    mode: "cover",
+    objectFit: "cover",
+    cssClass: "hero-mobile-img--cover",
+  });
+  expect(classifyHeroImageDimensions({ width: 600, height: 800 })).toMatchObject({
+    mode: "portrait-cover",
+    objectFit: "cover",
+    objectPosition: "center 24%",
+    cssClass: "hero-mobile-img--portrait-cover",
+  });
+  expect(classifyHeroImageDimensions({ width: 1500, height: 500 })).toMatchObject({
+    mode: "wide-banner",
+    objectFit: "contain",
+    cssClass: "hero-mobile-img--banner",
+  });
+  expect(classifyHeroImageDimensions({ width: 400, height: 900 })).toMatchObject({
+    mode: "tall-poster",
+    objectFit: "contain",
+    cssClass: "hero-mobile-img--tall",
+  });
+  expect(classifyHeroImageDimensions({ width: 120, height: 120 })).toMatchObject({
+    mode: "small",
+    objectFit: "contain",
+    cssClass: "hero-mobile-img--small",
+  });
+  expect(classifyHeroImageDimensions({ width: 0, height: 0, isFallback: true })).toMatchObject({
+    mode: "fallback",
+    objectFit: "contain",
+    cssClass: "hero-mobile-img--fallback",
+  });
+});
+
+test("Home hero adapts mobile image presentation across loaded dimensions and recovers cleanly after broken image slides", async () => {
+  API.get.mockImplementation((url) => {
+    if (url === "/homepage") {
+      return Promise.resolve({
+        data: {
+          resolved: {
+            heroMode: "featured",
+            heroLabel: "Featured Product",
+            carouselEnabled: true,
+            slideCount: 4,
+            heroSlides: [
+              {
+                cardId: "hero-card-1",
+                _id: "img_p1",
+                heroLabel: "Square Pick",
+                name: "Square Rosary",
+                description: "Balanced square photo",
+                image: "https://example.com/square.jpg",
+                price: 200,
+                mrp: 250,
+                category: "Rosaries",
+              },
+              {
+                cardId: "hero-card-2",
+                _id: "img_p2",
+                heroLabel: "Portrait Statue",
+                name: "Tall Statue",
+                description: "Portrait 3:4 statue",
+                image: "https://example.com/portrait.jpg",
+                price: 1200,
+                mrp: 1500,
+                category: "Statues",
+              },
+              {
+                cardId: "hero-card-3",
+                _id: "img_p3",
+                heroLabel: "Banner Promo",
+                name: "Wide Festival Banner",
+                description: "Promotional wide banner",
+                image: "https://example.com/banner.jpg",
+                price: 499,
+                mrp: 650,
+                category: "Others",
+              },
+              {
+                cardId: "hero-card-4",
+                _id: "img_p4",
+                heroLabel: "Broken Test",
+                name: "Cross Fallback Item",
+                description: "Fallback check item",
+                image: "https://example.com/broken-image.jpg",
+                price: 350,
+                mrp: 400,
+                category: "Cross",
+              },
+            ],
+            categories: [],
+          },
+        },
+      });
+    }
+    return Promise.resolve({ data: [] });
+  });
+
+  renderWithAppProviders(<Home />);
+
+  // Slide 1: square 800x800 -> cover
+  const img1 = await screen.findByAltText("Square Rosary");
+  expect(img1).toHaveAttribute("data-image-fit", "cover");
+  Object.defineProperty(img1, "naturalWidth", { configurable: true, value: 800 });
+  Object.defineProperty(img1, "naturalHeight", { configurable: true, value: 800 });
+  fireEvent.load(img1);
+  expect(img1).toHaveClass("hero-mobile-img--cover");
+
+  // Slide 2: portrait 600x800 -> portrait-cover
+  const nextBtn = screen.getByRole("button", { name: /Next featured item/i });
+  fireEvent.click(nextBtn);
+  const img2 = await screen.findByAltText("Tall Statue");
+  Object.defineProperty(img2, "naturalWidth", { configurable: true, value: 600 });
+  Object.defineProperty(img2, "naturalHeight", { configurable: true, value: 800 });
+  fireEvent.load(img2);
+  expect(img2).toHaveAttribute("data-image-fit", "portrait-cover");
+  expect(img2).toHaveClass("hero-mobile-img--portrait-cover");
+
+  // Slide 3: wide banner 1600x500 -> wide-banner
+  fireEvent.click(nextBtn);
+  const img3 = await screen.findByAltText("Wide Festival Banner");
+  Object.defineProperty(img3, "naturalWidth", { configurable: true, value: 1600 });
+  Object.defineProperty(img3, "naturalHeight", { configurable: true, value: 500 });
+  fireEvent.load(img3);
+  expect(img3).toHaveAttribute("data-image-fit", "wide-banner");
+  expect(img3).toHaveClass("hero-mobile-img--banner");
+
+  // Slide 4: broken image URL -> fallback SVG & fallback mode
+  fireEvent.click(nextBtn);
+  const img4 = await screen.findByAltText("Cross Fallback Item");
+  fireEvent.error(img4);
+  expect(img4).toHaveAttribute("data-image-fit", "fallback");
+  expect(img4).toHaveClass("hero-mobile-img--fallback");
+  expect(img4.getAttribute("src")).toBe(FALLBACK_IMAGE);
+
+  // Advance back to Slide 1 -> recovers cleanly (not stuck on fallback!)
+  fireEvent.click(nextBtn);
+  const recoveredImg1 = await screen.findByAltText("Square Rosary");
+  expect(recoveredImg1).toHaveAttribute("data-image-fit", "cover");
+  expect(recoveredImg1).not.toHaveClass("hero-mobile-img--fallback");
 });
