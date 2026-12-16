@@ -1454,3 +1454,196 @@ test("Admin Homepage Management curates, reorders, removes, and saves manual New
     })
   );
 });
+
+test("ProductDetails allows owner to submit, edit, cancel, delete, and recalculate ratings while hiding controls from other customers and guests", async () => {
+  const custA = { _id: "cust_a_1", username: "Customer A", email: "a@test.com", isAdmin: false };
+  const custB = { _id: "cust_b_2", username: "Customer B", email: "b@test.com", isAdmin: false };
+
+  let persistedProduct = {
+    _id: "rev_prod_1",
+    name: "Brass Shrine Lamp",
+    category: "Lights",
+    price: 750,
+    mrp: 900,
+    stock: 10,
+    image: "https://example.com/lamp.jpg",
+    description: "Traditional brass devotional lamp.",
+    reviews: [
+      {
+        _id: "rev_b_1",
+        user: custB._id,
+        name: "Customer B",
+        rating: 4,
+        comment: "Very bright flame and solid brass.",
+        createdAt: "2026-12-01T10:00:00Z",
+        updatedAt: "2026-12-01T10:00:00Z",
+      },
+    ],
+    numReviews: 1,
+    rating: 4,
+  };
+
+  const recalc = (revs) => ({
+    numReviews: revs.length,
+    rating:
+      revs.length > 0
+        ? Number((revs.reduce((s, r) => s + r.rating, 0) / revs.length).toFixed(2))
+        : 0,
+  });
+
+  API.get.mockImplementation((url) => {
+    if (url.startsWith("/products/rev_prod_1")) {
+      return Promise.resolve({ data: persistedProduct });
+    }
+    if (url === "/products") return Promise.resolve({ data: [persistedProduct] });
+    return Promise.resolve({ data: {} });
+  });
+
+  API.post.mockImplementation((url, body) => {
+    if (url === "/products/rev_prod_1/reviews") {
+      const nextRev = {
+        _id: "rev_a_1",
+        user: custA._id,
+        name: custA.username,
+        rating: body.rating,
+        comment: body.comment,
+        createdAt: "2026-12-16T05:00:00Z",
+        updatedAt: "2026-12-16T05:00:00Z",
+      };
+      const nextReviews = [...persistedProduct.reviews, nextRev];
+      persistedProduct = { ...persistedProduct, reviews: nextReviews, ...recalc(nextReviews) };
+      return Promise.resolve({ data: { message: "Review added", product: persistedProduct } });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  API.put.mockImplementation((url, body) => {
+    if (url === "/products/rev_prod_1/reviews/rev_a_1") {
+      const nextReviews = persistedProduct.reviews.map((r) =>
+        r._id === "rev_a_1"
+          ? { ...r, rating: body.rating, comment: body.comment, updatedAt: "2026-12-16T05:30:00Z" }
+          : r
+      );
+      persistedProduct = { ...persistedProduct, reviews: nextReviews, ...recalc(nextReviews) };
+      return Promise.resolve({
+        data: { message: "Review updated successfully", product: persistedProduct },
+      });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  let failDeleteOnce = true;
+  API.delete.mockImplementation((url) => {
+    if (url === "/products/rev_prod_1/reviews/rev_a_1") {
+      if (failDeleteOnce) {
+        failDeleteOnce = false;
+        return Promise.reject({ response: { data: { message: "Temporary delete error" } } });
+      }
+      const nextReviews = persistedProduct.reviews.filter((r) => r._id !== "rev_a_1");
+      persistedProduct = { ...persistedProduct, reviews: nextReviews, ...recalc(nextReviews) };
+      return Promise.resolve({
+        data: { message: "Review deleted successfully", product: persistedProduct },
+      });
+    }
+    return Promise.resolve({ data: {} });
+  });
+
+  // 1. Render as Customer A: sees Customer B's review with NO Edit/Delete buttons
+  const productRouteTree = (
+    <Routes>
+      <Route path="/product/:id" element={<ProductDetails />} />
+    </Routes>
+  );
+
+  const { unmount: unmountCustA } = renderWithAppProviders(productRouteTree, {
+    route: "/product/rev_prod_1",
+    authOverrides: { token: "tok-a", user: custA },
+  });
+
+  expect(await screen.findByText("Very bright flame and solid brass.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+
+  // 2. Customer A submits a 5-star review -> count=2, avg=4.5, Edit/Delete appear once (only on A's review)
+  fireEvent.click(screen.getByRole("radio", { name: "5 stars" }));
+  fireEvent.change(screen.getByLabelText(/Your Feedback/i), {
+    target: { value: "Customer A initial feedback" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Submit Review" }));
+  expect(await screen.findByText(/Review submitted successfully/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "OK" }));
+
+  expect(screen.getByText("Customer A initial feedback")).toBeInTheDocument();
+  expect(screen.getByText(/\(2 reviews\)/i)).toBeInTheDocument();
+  expect(screen.getByText(/4\.5/)).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Delete" })).toHaveLength(1);
+
+  // 3. Open Edit form -> loads existing rating & comment; Cancel leaves original untouched
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  expect(screen.getByLabelText("Edit Feedback").value).toBe("Customer A initial feedback");
+  expect(screen.getByRole("radio", { name: "Edit 5 stars" })).toHaveAttribute("aria-checked", "true");
+  fireEvent.change(screen.getByLabelText("Edit Feedback"), {
+    target: { value: "Unsaved edit attempt" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByText("Customer A initial feedback")).toBeInTheDocument();
+  expect(screen.queryByText("Unsaved edit attempt")).not.toBeInTheDocument();
+
+  // 4. Edit star rating to 2 stars + text and Save Changes -> avg drops from (4+5)/2=4.5 to (4+2)/2=3.0
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Edit 2 stars" }));
+  fireEvent.change(screen.getByLabelText("Edit Feedback"), {
+    target: { value: "Customer A updated feedback" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+  expect(await screen.findByText(/Review updated successfully/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "OK" }));
+  expect(screen.getByText("Customer A updated feedback")).toBeInTheDocument();
+  expect(screen.getByText("(Edited)")).toBeInTheDocument();
+  expect(screen.getByText(/3\.0/)).toBeInTheDocument();
+
+  // 5. Simulate refresh -> edited review & 3.0 average persist
+  unmountCustA();
+  const { unmount: unmountRefreshed } = renderWithAppProviders(productRouteTree, {
+    route: "/product/rev_prod_1",
+    authOverrides: { token: "tok-a", user: custA },
+  });
+  expect(await screen.findByText("Customer A updated feedback")).toBeInTheDocument();
+  expect(screen.getByText("(Edited)")).toBeInTheDocument();
+
+  // 6. Click Delete -> Cancel modal preserves review
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  let dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent(/permanently remove your review/i);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Keep Review" }));
+  expect(screen.getByText("Customer A updated feedback")).toBeInTheDocument();
+
+  // 7. Confirm Delete when API fails -> review stays in UI and shows error alert
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Yes, Delete" }));
+  expect(await screen.findByText(/Temporary delete error/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "OK" }));
+  expect(screen.getByText("Customer A updated feedback")).toBeInTheDocument();
+
+  // 8. Confirm Delete when API succeeds -> review removed, rating returns to 4.0, count=1, Write a Review returns
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Yes, Delete" }));
+  expect(await screen.findByText(/Review deleted successfully/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "OK" }));
+
+  expect(screen.queryByText("Customer A updated feedback")).not.toBeInTheDocument();
+  expect(screen.getByText(/\(1 review\)/i)).toBeInTheDocument();
+  expect(screen.getByText(/4\.0/)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Write a Review" })).toBeInTheDocument();
+
+  // 9. Unauthenticated guest sees zero Edit or Delete buttons
+  unmountRefreshed();
+  renderWithAppProviders(productRouteTree, { route: "/product/rev_prod_1" });
+  expect(await screen.findByText("Very bright flame and solid brass.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+});

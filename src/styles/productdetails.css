@@ -783,6 +783,113 @@
   line-height: 1.55;
 }
 
+.review-edited-badge {
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.review-owner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.review-action-btn {
+  padding: 5px 14px;
+  min-height: 34px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.review-action-btn.edit {
+  background: var(--color-surface-secondary);
+  color: var(--color-brand-primary);
+  border: 1px solid var(--color-brand-primary);
+}
+
+.review-action-btn.edit:hover:not(:disabled) {
+  background: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+}
+
+.review-action-btn.delete {
+  background: transparent;
+  color: #a62626;
+  border: 1px solid rgba(166, 38, 38, 0.45);
+}
+
+.review-action-btn.delete:hover:not(:disabled) {
+  background: #a62626;
+  color: #fffdf8;
+  border-color: #a62626;
+}
+
+.review-action-btn:disabled,
+.review-save-btn:disabled,
+.review-cancel-btn:disabled,
+.submit-review-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.review-edit-form {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-page);
+  border: 1px solid var(--color-border-strong);
+}
+
+.review-inline-error {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: #b71c1c;
+}
+
+.review-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.review-save-btn {
+  background: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+  border: 1px solid var(--color-brand-primary);
+  padding: 8px 16px;
+  min-height: 38px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.review-cancel-btn {
+  background: var(--color-surface-card);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-strong);
+  padding: 8px 16px;
+  min-height: 38px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.review-already-note {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-secondary);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  font-size: 13.5px;
+}
+
 .no-reviews {
   font-size: 14px;
   color: var(--color-text-secondary);

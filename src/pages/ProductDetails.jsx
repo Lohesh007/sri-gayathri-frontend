@@ -33,6 +33,14 @@ import {
 } from "../components/Icons";
 import "../styles/productdetails.css";
 
+const RATING_DESCRIPTIONS = {
+  5: "5/5 (Excellent)",
+  4: "4/5 (Very Good)",
+  3: "3/5 (Good)",
+  2: "2/5 (Fair)",
+  1: "1/5 (Poor)",
+};
+
 const ProductDetails = () => {
   const { id } = useParams();
   const [p, setP] = useState(null);
@@ -46,6 +54,16 @@ const ProductDetails = () => {
   const [activeImgIndex, setActiveImgIndex] = useState(0);
   const [newRating, setNewRating] = useState(5);
   const [newComment, setNewComment] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [editingReviewId, setEditingReviewId] = useState(null);
+  const [editRating, setEditRating] = useState(5);
+  const [editComment, setEditComment] = useState("");
+  const [editValidationError, setEditValidationError] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingReviewId, setDeletingReviewId] = useState(null);
+  const reviewSubmitLockRef = useRef(false);
+  const reviewEditLockRef = useRef(false);
+  const reviewDeleteLockRef = useRef(false);
   const [qty, setQty] = useState(1);
   const [pincodeInput, setPincodeInput] = useState("");
   const [selectedState, setSelectedState] = useState("");
@@ -292,17 +310,46 @@ const ProductDetails = () => {
     });
   };
 
+  const isOwnReview = (review) => {
+    const authUserId = user?._id || user?.id;
+    const reviewUserId =
+      typeof review?.user === "object" && review.user !== null
+        ? review.user._id || review.user.id
+        : review?.user;
+    return Boolean(
+      token &&
+        authUserId &&
+        !user?.isAdmin &&
+        reviewUserId &&
+        String(authUserId) === String(reviewUserId)
+    );
+  };
+
   const handleReviewSubmit = async (e) => {
     e.preventDefault();
+    if (reviewSubmitLockRef.current || submittingReview) return;
+    const trimmed = newComment.trim();
+    if (!trimmed || trimmed.length > 1000) {
+      showAlert({
+        title: "Invalid Review",
+        message: "Please write feedback between 1 and 1000 characters.",
+        type: "error",
+      });
+      return;
+    }
+
     try {
+      reviewSubmitLockRef.current = true;
+      setSubmittingReview(true);
       const res = await API.post(
         `/products/${id}/reviews`,
-        { rating: newRating, comment: newComment },
+        { rating: newRating, comment: trimmed },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setP(res.data.product);
       setNewComment("");
       setNewRating(5);
+      loadCatalog({ force: true });
       showAlert({
         title: "Success",
         message: "Review submitted successfully!",
@@ -315,7 +362,116 @@ const ProductDetails = () => {
         message: err.response?.data?.message || "Failed to submit review",
         type: "error",
       });
+    } finally {
+      reviewSubmitLockRef.current = false;
+      setSubmittingReview(false);
     }
+  };
+
+  const startEditingReview = (review) => {
+    setEditingReviewId(String(review._id));
+    setEditRating(Number(review.rating) || 5);
+    setEditComment(review.comment || "");
+    setEditValidationError("");
+  };
+
+  const cancelEditingReview = () => {
+    if (savingEdit) return;
+    setEditingReviewId(null);
+    setEditValidationError("");
+  };
+
+  const handleSaveReviewEdit = async (e, reviewId) => {
+    e.preventDefault();
+    if (reviewEditLockRef.current || savingEdit) return;
+
+    const trimmed = editComment.trim();
+    if (!trimmed || trimmed.length > 1000) {
+      setEditValidationError("Review description must be between 1 and 1000 characters.");
+      return;
+    }
+    if (!Number.isInteger(Number(editRating)) || Number(editRating) < 1 || Number(editRating) > 5) {
+      setEditValidationError("Please choose a rating between 1 and 5 stars.");
+      return;
+    }
+
+    try {
+      reviewEditLockRef.current = true;
+      setSavingEdit(true);
+      setEditValidationError("");
+      const res = await API.put(
+        `/products/${id}/reviews/${reviewId}`,
+        { rating: Number(editRating), comment: trimmed },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (res?.data?.product) {
+        setP(res.data.product);
+      }
+      setEditingReviewId(null);
+      loadCatalog({ force: true });
+      showAlert({
+        title: "Review Updated",
+        message: res?.data?.message || "Your review has been updated successfully!",
+        type: "success",
+      });
+    } catch (err) {
+      console.error("Update review error:", err);
+      const errMsg = err.response?.data?.message || "Failed to update review";
+      setEditValidationError(errMsg);
+      showAlert({
+        title: "Update Failed",
+        message: errMsg,
+        type: "error",
+      });
+    } finally {
+      reviewEditLockRef.current = false;
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteReview = (review) => {
+    if (!review?._id || reviewDeleteLockRef.current || deletingReviewId) return;
+    showConfirm({
+      title: "Delete Review",
+      message:
+        "Are you sure you want to permanently remove your review? This action cannot be undone.",
+      type: "warning",
+      confirmText: "Yes, Delete",
+      cancelText: "Keep Review",
+      onConfirm: async () => {
+        if (reviewDeleteLockRef.current) return;
+        try {
+          reviewDeleteLockRef.current = true;
+          setDeletingReviewId(String(review._id));
+          const res = await API.delete(`/products/${id}/reviews/${review._id}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res?.data?.product) {
+            setP(res.data.product);
+          }
+          if (editingReviewId === String(review._id)) {
+            setEditingReviewId(null);
+            setEditValidationError("");
+          }
+          loadCatalog({ force: true });
+          showAlert({
+            title: "Review Deleted",
+            message: res?.data?.message || "Your review has been permanently removed.",
+            type: "success",
+          });
+        } catch (err) {
+          console.error("Delete review error:", err);
+          showAlert({
+            title: "Delete Failed",
+            message: err.response?.data?.message || "Failed to delete review",
+            type: "error",
+          });
+        } finally {
+          reviewDeleteLockRef.current = false;
+          setDeletingReviewId(null);
+        }
+      },
+    });
   };
 
   const handleTouchStart = (e) => {
@@ -378,7 +534,7 @@ const ProductDetails = () => {
   const discountPercent =
     p.mrp && p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
 
-  const reviewCount = p.numReviews || p.reviews?.length || 0;
+  const reviewCount = Number(p.numReviews ?? p.reviews?.length ?? 0);
   const computedAvgRating =
     reviewCount > 0
       ? p.rating
@@ -388,6 +544,8 @@ const ProductDetails = () => {
             p.reviews.length
           ).toFixed(1)
       : null;
+
+  const hasOwnReview = Array.isArray(p.reviews) && p.reviews.some(isOwnReview);
 
   return (
     <div className="details-page-wrapper">
@@ -732,22 +890,128 @@ const ProductDetails = () => {
         <h2>Customer Reviews & Ratings</h2>
         {p.reviews && p.reviews.length > 0 ? (
           <div className="reviews-list">
-            {p.reviews.map((r) => (
-              <div key={r._id} className="review-card">
-                <div className="review-header">
-                  <strong>{r.name}</strong>
-                  <div className="review-stars-date">
-                    <span className="review-stars" aria-label={`${r.rating} out of 5 stars`}>
-                      {renderStars(r.rating)}
-                    </span>
-                    <span className="review-date">
-                      {new Date(r.createdAt).toLocaleDateString()}
-                    </span>
+            {p.reviews.map((r) => {
+              const owner = isOwnReview(r);
+              const isEditing = owner && editingReviewId === String(r._id);
+              const isEdited =
+                r.updatedAt &&
+                r.createdAt &&
+                new Date(r.updatedAt).getTime() - new Date(r.createdAt).getTime() > 1000;
+              return (
+                <div key={r._id} className="review-card">
+                  <div className="review-header">
+                    <strong>{r.name}</strong>
+                    <div className="review-stars-date">
+                      <span className="review-stars" aria-label={`${r.rating} out of 5 stars`}>
+                        {renderStars(r.rating)}
+                      </span>
+                      <span className="review-date">
+                        {r.createdAt ? new Date(r.createdAt).toLocaleDateString() : ""}
+                      </span>
+                      {isEdited && <span className="review-edited-badge">(Edited)</span>}
+                    </div>
                   </div>
+
+                  {isEditing ? (
+                    <form
+                      className="review-edit-form"
+                      onSubmit={(e) => handleSaveReviewEdit(e, r._id)}
+                      noValidate
+                    >
+                      <div className="form-group">
+                        <label className="rating-label">Edit Rating</label>
+                        <div
+                          className="interactive-stars-group"
+                          role="radiogroup"
+                          aria-label="Edit rating"
+                        >
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <button
+                              key={star}
+                              type="button"
+                              role="radio"
+                              aria-checked={editRating === star}
+                              aria-label={`Edit ${star} ${star === 1 ? "star" : "stars"}`}
+                              className={`interactive-star ${star <= editRating ? "gold" : "gray"}`}
+                              onClick={() => setEditRating(star)}
+                              disabled={savingEdit}
+                            >
+                              ★
+                            </button>
+                          ))}
+                          <span className="rating-desc-label">
+                            {RATING_DESCRIPTIONS[editRating] || ""}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="form-group">
+                        <label htmlFor={`edit-review-comment-${r._id}`}>Edit Feedback</label>
+                        <textarea
+                          id={`edit-review-comment-${r._id}`}
+                          value={editComment}
+                          maxLength={1000}
+                          onChange={(e) => {
+                            setEditComment(e.target.value);
+                            if (editValidationError) setEditValidationError("");
+                          }}
+                          placeholder="Update your experience with this item..."
+                          disabled={savingEdit}
+                        />
+                      </div>
+
+                      {editValidationError && (
+                        <p className="review-inline-error" role="alert">
+                          {editValidationError}
+                        </p>
+                      )}
+
+                      <div className="review-edit-actions">
+                        <button
+                          type="submit"
+                          className="review-save-btn"
+                          disabled={savingEdit}
+                        >
+                          {savingEdit ? "Saving..." : "Save Changes"}
+                        </button>
+                        <button
+                          type="button"
+                          className="review-cancel-btn"
+                          onClick={cancelEditingReview}
+                          disabled={savingEdit}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <p className="review-comment">{r.comment}</p>
+                      {owner && (
+                        <div className="review-owner-actions">
+                          <button
+                            type="button"
+                            className="review-action-btn edit"
+                            onClick={() => startEditingReview(r)}
+                            disabled={Boolean(deletingReviewId)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="review-action-btn delete"
+                            onClick={() => handleDeleteReview(r)}
+                            disabled={deletingReviewId === String(r._id)}
+                          >
+                            {deletingReviewId === String(r._id) ? "Deleting..." : "Delete"}
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
-                <p className="review-comment">{r.comment}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <p className="no-reviews">No customer reviews yet. Be the first to share feedback!</p>
@@ -755,49 +1019,59 @@ const ProductDetails = () => {
 
         {/* SUBMIT REVIEW FORM */}
         {user && !user.isAdmin ? (
-          <form onSubmit={handleReviewSubmit} className="review-form">
-            <h3>Write a Review</h3>
+          hasOwnReview ? (
+            <p className="review-already-note">
+              You have already reviewed this item. Use <strong>Edit</strong> or{" "}
+              <strong>Delete</strong> on your review above to update or remove it.
+            </p>
+          ) : (
+            <form onSubmit={handleReviewSubmit} className="review-form">
+              <h3>Write a Review</h3>
 
-            <div className="form-group">
-              <label className="rating-label">Your Rating</label>
-              <div className="interactive-stars-group" role="radiogroup" aria-label="Select rating">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    role="radio"
-                    aria-checked={newRating === star}
-                    aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
-                    className={`interactive-star ${star <= newRating ? "gold" : "gray"}`}
-                    onClick={() => setNewRating(star)}
-                  >
-                    ★
-                  </button>
-                ))}
-                <span className="rating-desc-label">
-                  {newRating === 5 && "5/5 (Excellent)"}
-                  {newRating === 4 && "4/5 (Very Good)"}
-                  {newRating === 3 && "3/5 (Good)"}
-                  {newRating === 2 && "2/5 (Fair)"}
-                  {newRating === 1 && "1/5 (Poor)"}
-                </span>
+              <div className="form-group">
+                <label className="rating-label">Your Rating</label>
+                <div className="interactive-stars-group" role="radiogroup" aria-label="Select rating">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      role="radio"
+                      aria-checked={newRating === star}
+                      aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
+                      className={`interactive-star ${star <= newRating ? "gold" : "gray"}`}
+                      onClick={() => setNewRating(star)}
+                      disabled={submittingReview}
+                    >
+                      ★
+                    </button>
+                  ))}
+                  <span className="rating-desc-label">
+                    {RATING_DESCRIPTIONS[newRating] || ""}
+                  </span>
+                </div>
               </div>
-            </div>
 
-            <div className="form-group">
-              <label htmlFor="review-comment-input">Your Feedback</label>
-              <textarea
-                id="review-comment-input"
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Share your experience with this item..."
-                required
-              />
-            </div>
-            <button type="submit" className="submit-review-btn">
-              Submit Review
-            </button>
-          </form>
+              <div className="form-group">
+                <label htmlFor="review-comment-input">Your Feedback</label>
+                <textarea
+                  id="review-comment-input"
+                  value={newComment}
+                  maxLength={1000}
+                  onChange={(e) => setNewComment(e.target.value)}
+                  placeholder="Share your experience with this item..."
+                  disabled={submittingReview}
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                className="submit-review-btn"
+                disabled={submittingReview}
+              >
+                {submittingReview ? "Submitting..." : "Submit Review"}
+              </button>
+            </form>
+          )
         ) : user?.isAdmin ? (
           <p className="admin-review-block">Administrative accounts cannot write reviews.</p>
         ) : (
