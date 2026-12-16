@@ -1838,10 +1838,14 @@ test("Documents the 1200x1500 (4:5) hero image standard without adding image-res
   expect(fs.existsSync(path.join(process.cwd(), "docs", "HERO_IMAGE_STANDARD.md"))).toBe(true);
 
   const homeCss = fs.readFileSync(path.join(process.cwd(), "src", "styles", "Home.css"), "utf8");
+  const desktopBlock = homeCss.split("@media (max-width: 820px)")[0] || "";
   const mobileBlock = homeCss.split("@media (max-width: 820px)")[1] || "";
+  expect(desktopBlock).toMatch(/hero-mobile-corner-tl[\s\S]*display:\s*none/);
   expect(mobileBlock).toMatch(/order:\s*1/);
   expect(mobileBlock).toMatch(/order:\s*2/);
   expect(mobileBlock).toMatch(/object-fit:\s*contain/);
+  expect(mobileBlock).toMatch(/mask-image:\s*radial-gradient/);
+  expect(mobileBlock).toMatch(/\.cover-img-box\s*\{[\s\S]*border:\s*none[\s\S]*background:\s*transparent/);
 });
 
 test("Home hero renders consistent slides with clean broken-image fallback recovery across navigation", async () => {
