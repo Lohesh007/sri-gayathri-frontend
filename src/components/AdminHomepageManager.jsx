@@ -11,6 +11,86 @@ import {
 } from "../utils/homepageDefaults";
 
 const SECTION_ID_MAX = 12;
+const MAX_HERO_CARDS = 10;
+
+const createUniqueHeroCardId = (existingCards = []) => {
+  const used = new Set((existingCards || []).map((c) => String(c.cardId || "")));
+  let idx = 1;
+  while (used.has(`hero-card-${idx}`)) {
+    idx += 1;
+  }
+  return `hero-card-${idx}`;
+};
+
+const normalizeHeroCardsFromServer = (settings, resolved, productsList = []) => {
+  if (Array.isArray(settings?.heroCards) && settings.heroCards.length > 0) {
+    const prodById = new Map((productsList || []).map((p) => [String(p._id), p]));
+    const cards = [];
+    for (let i = 0; i < settings.heroCards.length; i += 1) {
+      const card = settings.heroCards[i];
+      if (!card || !card.productId) continue;
+      const linked = prodById.get(String(card.productId)) || null;
+      cards.push({
+        cardId:
+          typeof card.cardId === "string" && card.cardId.trim()
+            ? card.cardId.trim()
+            : createUniqueHeroCardId(cards),
+        productId: String(card.productId),
+        label: typeof card.label === "string" ? card.label : "",
+        title: card.title || linked?.name || "",
+        description:
+          card.description || (linked ? getHeroShortDescription(linked) : ""),
+        image: card.image || linked?.image || "",
+      });
+    }
+    if (cards.length > 0) return cards;
+  }
+
+  if (Array.isArray(resolved?.heroSlides) && resolved.heroSlides.length > 0) {
+    const cards = [];
+    for (let i = 0; i < resolved.heroSlides.length; i += 1) {
+      const slide = resolved.heroSlides[i];
+      if (!slide || !slide._id) continue;
+      const desiredId =
+        typeof slide.cardId === "string" && slide.cardId.trim()
+          ? slide.cardId.trim()
+          : "";
+      const cardId =
+        desiredId && !cards.some((c) => c.cardId === desiredId)
+          ? desiredId
+          : createUniqueHeroCardId(cards);
+      cards.push({
+        cardId,
+        productId: String(slide._id),
+        label: typeof slide.heroLabel === "string" ? slide.heroLabel : "",
+        title: slide.name || "",
+        description: getHeroShortDescription(slide),
+        image: slide.image || "",
+      });
+    }
+    return cards;
+  }
+
+  if (settings?.featuredProductId) {
+    const matched = (productsList || []).find(
+      (p) => String(p._id) === String(settings.featuredProductId)
+    );
+    if (matched) {
+      return [
+        {
+          cardId: "hero-card-1",
+          productId: String(matched._id),
+          label: settings.heroLabel || "",
+          title: matched.name || "",
+          description: getHeroShortDescription(matched),
+          image: matched.image || "",
+        },
+      ];
+    }
+  }
+
+  return [];
+};
 
 function ProductSectionCurator({
   sectionKey,
@@ -273,6 +353,8 @@ export default function AdminHomepageManager() {
 
   const [heroMode, setHeroMode] = useState("featured");
   const [featuredProductId, setFeaturedProductId] = useState("");
+  const [heroCards, setHeroCards] = useState([]);
+  const [selectedCardId, setSelectedCardId] = useState("");
   const [heroLabel, setHeroLabel] = useState("Featured Product");
   const [carouselEnabled, setCarouselEnabled] = useState(true);
   const [slideCount, setSlideCount] = useState(6);
@@ -291,28 +373,39 @@ export default function AdminHomepageManager() {
   const [previewSlideIndex, setPreviewSlideIndex] = useState(0);
   const [validationError, setValidationError] = useState("");
 
-  const syncFormFromServer = useCallback((settings, resolved) => {
+  const syncFormFromServer = useCallback((settings, resolved, productsList = [], heroOnly = false) => {
     if (settings) {
       setHeroMode(settings.heroMode || "featured");
       setFeaturedProductId(settings.featuredProductId || "");
+      const hydratedCards = normalizeHeroCardsFromServer(settings, resolved, productsList);
+      setHeroCards(hydratedCards);
+      setSelectedCardId((prevSelected) =>
+        prevSelected && hydratedCards.some((c) => c.cardId === prevSelected)
+          ? prevSelected
+          : hydratedCards[0]?.cardId || ""
+      );
       setHeroLabel(settings.heroLabel || "Featured Product");
       setCarouselEnabled(typeof settings.carouselEnabled === "boolean" ? settings.carouselEnabled : true);
       setSlideCount(Number(settings.slideCount) || 6);
-      setCategories(
-        Array.isArray(settings.categories) && settings.categories.length > 0
-          ? settings.categories
-          : DEFAULT_HOMEPAGE_CATEGORIES
-      );
-      setNewArrivalsMode(settings.newArrivalsMode === "manual" ? "manual" : "auto");
-      setNewArrivalsProductIds(
-        Array.isArray(settings.newArrivalsProductIds) ? settings.newArrivalsProductIds : []
-      );
-      setNewArrivalsCount(Number(settings.newArrivalsCount) || 4);
-      setPopularMode(settings.popularMode === "manual" ? "manual" : "auto");
-      setPopularProductIds(
-        Array.isArray(settings.popularProductIds) ? settings.popularProductIds : []
-      );
-      setPopularCount(Number(settings.popularCount) || 4);
+
+      if (!heroOnly) {
+        setCategories(
+          Array.isArray(settings.categories) && settings.categories.length > 0
+            ? settings.categories
+            : DEFAULT_HOMEPAGE_CATEGORIES
+        );
+        setNewArrivalsMode(settings.newArrivalsMode === "manual" ? "manual" : "auto");
+        setNewArrivalsProductIds(
+          Array.isArray(settings.newArrivalsProductIds) ? settings.newArrivalsProductIds : []
+        );
+        setNewArrivalsCount(Number(settings.newArrivalsCount) || 4);
+        setPopularMode(settings.popularMode === "manual" ? "manual" : "auto");
+        setPopularProductIds(
+          Array.isArray(settings.popularProductIds) ? settings.popularProductIds : []
+        );
+        setPopularCount(Number(settings.popularCount) || 4);
+      }
+
       setPublishedInfo({
         updatedAt: settings.updatedAt || null,
         popularityMeta: resolved?.popularityMeta || null,
@@ -329,8 +422,9 @@ export default function AdminHomepageManager() {
       setLoading(true);
       const res = await API.get("/homepage/admin");
       const data = res?.data || {};
-      setCatalogProducts(Array.isArray(data.products) ? data.products : []);
-      syncFormFromServer(data.settings, data.resolved);
+      const activeList = Array.isArray(data.products) ? data.products : [];
+      setCatalogProducts(activeList);
+      syncFormFromServer(data.settings, data.resolved, activeList);
       setValidationError("");
     } catch (err) {
       console.error("Failed to load homepage admin config:", err);
@@ -355,9 +449,31 @@ export default function AdminHomepageManager() {
     );
   }, [catalogProducts, productSearch]);
 
+  const catalogById = useMemo(() => {
+    const map = new Map();
+    for (const product of catalogProducts) {
+      map.set(String(product._id), product);
+    }
+    return map;
+  }, [catalogProducts]);
+
+  const activeHeroIndex = useMemo(() => {
+    if (!heroCards.length) return -1;
+    const foundIdx = heroCards.findIndex((c) => c.cardId === selectedCardId);
+    return foundIdx >= 0 ? foundIdx : 0;
+  }, [heroCards, selectedCardId]);
+
+  const activeHeroCard = activeHeroIndex >= 0 ? heroCards[activeHeroIndex] : null;
+  const activeHeroLinkedProduct = activeHeroCard
+    ? catalogById.get(String(activeHeroCard.productId)) || null
+    : null;
+
   const selectedFeaturedProduct = useMemo(
-    () => catalogProducts.find((p) => String(p._id) === String(featuredProductId)) || null,
-    [catalogProducts, featuredProductId]
+    () =>
+      catalogProducts.find(
+        (p) => String(p._id) === String(activeHeroCard?.productId || featuredProductId)
+      ) || null,
+    [catalogProducts, activeHeroCard, featuredProductId]
   );
 
   const handleModeChange = (nextMode) => {
@@ -370,6 +486,98 @@ export default function AdminHomepageManager() {
       const targetOpt = HERO_MODE_OPTIONS.find((opt) => opt.value === nextMode);
       if (targetOpt) setHeroLabel(targetOpt.defaultLabel);
     }
+  };
+
+  const handleAddHeroCard = () => {
+    if (heroCards.length >= MAX_HERO_CARDS) return;
+    setValidationError("");
+    const usedIds = new Set(heroCards.map((c) => String(c.productId)));
+    const candidate =
+      catalogProducts.find((p) => !usedIds.has(String(p._id))) || catalogProducts[0] || null;
+    if (!candidate) {
+      setValidationError("No active catalog products are available to add as a hero card.");
+      return;
+    }
+    const nextCardId = createUniqueHeroCardId(heroCards);
+    const newCard = {
+      cardId: nextCardId,
+      productId: String(candidate._id),
+      label: heroLabel.trim() || "Featured Product",
+      title: candidate.name || "",
+      description: getHeroShortDescription(candidate),
+      image: candidate.image || "",
+    };
+    const nextCards = [...heroCards, newCard];
+    setHeroCards(nextCards);
+    setSelectedCardId(nextCardId);
+    setFeaturedProductId(nextCards[0]?.productId || "");
+    if (nextCards.length > slideCount) {
+      setSlideCount(Math.min(MAX_HERO_CARDS, nextCards.length));
+    }
+  };
+
+  const handleUpdateHeroCard = (cardId, patch) => {
+    setValidationError("");
+    setHeroCards((prev) => {
+      const next = prev.map((card) => (card.cardId === cardId ? { ...card, ...patch } : card));
+      if (next.length > 0 && next[0].cardId === cardId && patch.productId !== undefined) {
+        setFeaturedProductId(String(patch.productId || ""));
+      }
+      return next;
+    });
+  };
+
+  const handleMoveHeroCard = (index, direction) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= heroCards.length) return;
+    setValidationError("");
+    setHeroCards((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(targetIndex, 0, moved);
+      setFeaturedProductId(next[0]?.productId || "");
+      return next;
+    });
+  };
+
+  const handleRemoveHeroCard = (cardId) => {
+    setValidationError("");
+    const removeIdx = heroCards.findIndex((c) => c.cardId === cardId);
+    if (removeIdx < 0) return;
+    const remaining = heroCards.filter((c) => c.cardId !== cardId);
+    setHeroCards(remaining);
+    setFeaturedProductId(remaining[0]?.productId || "");
+    if (selectedCardId === cardId) {
+      const fallbackCard = remaining[Math.min(removeIdx, remaining.length - 1)] || null;
+      setSelectedCardId(fallbackCard ? fallbackCard.cardId : "");
+    }
+  };
+
+  const handlePickProductForHeroCard = (product) => {
+    setValidationError("");
+    const prodId = String(product._id);
+    if (activeHeroCard) {
+      const nextPatch = {
+        productId: prodId,
+        title: product.name || "",
+        description: getHeroShortDescription(product),
+        image: product.image || "",
+      };
+      handleUpdateHeroCard(activeHeroCard.cardId, nextPatch);
+      return;
+    }
+    const newCardId = createUniqueHeroCardId(heroCards);
+    const created = {
+      cardId: newCardId,
+      productId: prodId,
+      label: heroLabel.trim() || "Featured Product",
+      title: product.name || "",
+      description: getHeroShortDescription(product),
+      image: product.image || "",
+    };
+    setHeroCards([created]);
+    setSelectedCardId(newCardId);
+    setFeaturedProductId(prodId);
   };
 
   const toggleCategoryVisibility = (categoryName) => {
@@ -415,12 +623,36 @@ export default function AdminHomepageManager() {
     });
   };
 
+  const buildHeroPayload = () => {
+    const normalizedCards = heroCards.map((card, idx) => ({
+      cardId: card.cardId || `hero-card-${idx + 1}`,
+      productId: String(card.productId),
+      label: typeof card.label === "string" ? card.label.trim() : "",
+      title: typeof card.title === "string" ? card.title.trim() : "",
+      description: typeof card.description === "string" ? card.description.trim() : "",
+      image: typeof card.image === "string" ? card.image.trim() : "",
+      order: idx,
+    }));
+    const effectiveFeaturedId =
+      heroMode === "featured" && normalizedCards.length > 0
+        ? normalizedCards[0].productId
+        : featuredProductId || null;
+
+    return {
+      heroMode,
+      featuredProductId: effectiveFeaturedId,
+      heroLabel: heroLabel.trim(),
+      carouselEnabled: Boolean(carouselEnabled),
+      slideCount:
+        heroMode === "featured" && normalizedCards.length > 0
+          ? Math.min(MAX_HERO_CARDS, Math.max(Number(slideCount) || 1, normalizedCards.length))
+          : Number(slideCount),
+      heroCards: normalizedCards,
+    };
+  };
+
   const buildPayload = () => ({
-    heroMode,
-    featuredProductId: featuredProductId || null,
-    heroLabel: heroLabel.trim(),
-    carouselEnabled: Boolean(carouselEnabled),
-    slideCount: Number(slideCount),
+    ...buildHeroPayload(),
     categories: categories.map((cat, idx) => ({
       category: cat.category,
       visible: Boolean(cat.visible),
@@ -433,6 +665,46 @@ export default function AdminHomepageManager() {
     popularProductIds,
     popularCount: Number(popularCount),
   });
+
+  const handlePreviewHero = async () => {
+    setValidationError("");
+    try {
+      setBusyAction("previewHero");
+      const res = await API.post("/homepage/admin/hero/preview", buildHeroPayload());
+      if (res.data?.resolved) {
+        setPreviewData(res.data.resolved);
+        setPreviewSlideIndex(0);
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message || "Could not generate hero carousel preview.";
+      setValidationError(msg);
+      showAlert({ title: "Hero Preview Error", message: msg, type: "error" });
+    } finally {
+      setBusyAction("");
+    }
+  };
+
+  const handleSaveHeroOnly = async () => {
+    setValidationError("");
+    try {
+      setBusyAction("saveHero");
+      const res = await API.put("/homepage/admin/hero", buildHeroPayload());
+      syncFormFromServer(res.data?.settings, res.data?.resolved, catalogProducts, true);
+      showAlert({
+        title: "Hero Carousel Saved",
+        message:
+          res.data?.message ||
+          "Hero carousel settings saved without altering Popular Items or New Arrivals.",
+        type: "success",
+      });
+    } catch (err) {
+      const msg = err.response?.data?.message || "Failed to save hero carousel settings.";
+      setValidationError(msg);
+      showAlert({ title: "Hero Save Failed", message: msg, type: "error" });
+    } finally {
+      setBusyAction("");
+    }
+  };
 
   const handlePreview = async () => {
     setValidationError("");
@@ -455,7 +727,7 @@ export default function AdminHomepageManager() {
     try {
       setBusyAction("save");
       const res = await API.put("/homepage/admin", buildPayload());
-      syncFormFromServer(res.data?.settings, res.data?.resolved);
+      syncFormFromServer(res.data?.settings, res.data?.resolved, catalogProducts);
       showAlert({
         title: "Homepage Published",
         message: res.data?.message || "Homepage settings saved and published.",
@@ -481,7 +753,7 @@ export default function AdminHomepageManager() {
         try {
           setBusyAction("reset");
           const res = await API.post("/homepage/admin/reset");
-          syncFormFromServer(res.data?.settings, res.data?.resolved);
+          syncFormFromServer(res.data?.settings, res.data?.resolved, catalogProducts);
           showAlert({
             title: "Defaults Restored",
             message: res.data?.message || "Homepage settings restored to defaults.",
@@ -567,9 +839,230 @@ export default function AdminHomepageManager() {
             </div>
 
             {heroMode === "featured" && (
-              <div className="hm-product-picker">
+              <div className="hm-product-picker" data-testid="hm-hero-carousel-editor">
+                <div className="hm-curated-header hm-hero-cards-header">
+                  <div>
+                    <span className="admin-field-label">
+                      Hero Carousel Cards ({heroCards.length} / {MAX_HERO_CARDS})
+                    </span>
+                    <p className="hm-helper-note">
+                      Select any slide below to edit its badge, title, description, image, or linked
+                      product independently.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="hm-btn-secondary hm-add-card-btn"
+                    onClick={handleAddHeroCard}
+                    disabled={heroCards.length >= MAX_HERO_CARDS || catalogProducts.length === 0}
+                  >
+                    + Add Hero Card
+                  </button>
+                </div>
+
+                {heroCards.length === 0 ? (
+                  <p className="hm-helper-note">
+                    No hero cards configured yet — click &quot;+ Add Hero Card&quot; or choose a
+                    product below to create Slide #1.
+                  </p>
+                ) : (
+                  <div className="hm-curated-list hm-hero-cards-list" aria-label="Hero carousel cards">
+                    {heroCards.map((card, idx) => {
+                      const linked = catalogById.get(String(card.productId)) || null;
+                      const isEditing = activeHeroCard?.cardId === card.cardId;
+                      const cardTitle = card.title || linked?.name || "Hero Slide";
+                      const cardThumb = card.image || linked?.image || "";
+                      return (
+                        <div
+                          key={card.cardId}
+                          className={`hm-curated-row hm-hero-card-row ${isEditing ? "editing" : ""}`}
+                          data-testid={`hm-hero-card-row-${idx}`}
+                        >
+                          <span className="hm-rank-badge">#{idx + 1}</span>
+                          <img
+                            src={getSafeImageSrc(cardThumb)}
+                            alt={cardTitle}
+                            onError={handleImageFallback}
+                          />
+                          <div className="hm-product-pick-meta">
+                            <span className="hm-pick-name">{cardTitle}</span>
+                            <span className="hm-pick-sub">
+                              {card.label || heroLabel || "Featured Product"}
+                              {linked ? ` · Linked: ${linked.name}` : ""}
+                            </span>
+                          </div>
+                          <div className="hm-cat-order-actions">
+                            <button
+                              type="button"
+                              className={`hm-edit-card-btn ${isEditing ? "active" : ""}`}
+                              onClick={() => setSelectedCardId(card.cardId)}
+                              aria-label={`Edit hero card ${idx + 1}`}
+                              aria-pressed={isEditing}
+                            >
+                              {isEditing ? "Editing" : "Edit"}
+                            </button>
+                            <button
+                              type="button"
+                              className="hm-order-btn"
+                              onClick={() => handleMoveHeroCard(idx, -1)}
+                              disabled={idx === 0}
+                              aria-label={`Move hero card ${idx + 1} up`}
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              className="hm-order-btn"
+                              onClick={() => handleMoveHeroCard(idx, 1)}
+                              disabled={idx === heroCards.length - 1}
+                              aria-label={`Move hero card ${idx + 1} down`}
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              className="hm-clear-pick-btn"
+                              onClick={() => handleRemoveHeroCard(card.cardId)}
+                              aria-label={`Delete hero card ${idx + 1}`}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {activeHeroCard && (
+                  <div
+                    key={activeHeroCard.cardId}
+                    className="hm-hero-card-editor"
+                    data-testid="hm-active-hero-card-editor"
+                    aria-label={`Editing Hero Card #${activeHeroIndex + 1}`}
+                  >
+                    <div className="hm-hero-card-editor-head">
+                      <strong>Editing Hero Card #{activeHeroIndex + 1}</strong>
+                      <span>
+                        {activeHeroLinkedProduct
+                          ? `Price from catalog: ₹${activeHeroLinkedProduct.price}`
+                          : "Select linked product below"}
+                      </span>
+                    </div>
+
+                    <div className="admin-form-field">
+                      <label className="admin-field-label" htmlFor="hm-card-label">
+                        Card Badge / Label
+                      </label>
+                      <input
+                        id="hm-card-label"
+                        type="text"
+                        maxLength={60}
+                        value={activeHeroCard.label}
+                        onChange={(e) =>
+                          handleUpdateHeroCard(activeHeroCard.cardId, { label: e.target.value })
+                        }
+                        placeholder={heroLabel || "Featured Product"}
+                      />
+                    </div>
+
+                    <div className="admin-form-field">
+                      <label className="admin-field-label" htmlFor="hm-card-title">
+                        Card Heading / Title
+                      </label>
+                      <input
+                        id="hm-card-title"
+                        type="text"
+                        maxLength={140}
+                        value={activeHeroCard.title}
+                        onChange={(e) =>
+                          handleUpdateHeroCard(activeHeroCard.cardId, { title: e.target.value })
+                        }
+                        placeholder={activeHeroLinkedProduct?.name || "Product title for this slide"}
+                      />
+                    </div>
+
+                    <div className="admin-form-field">
+                      <label className="admin-field-label" htmlFor="hm-card-description">
+                        Card Short Description
+                      </label>
+                      <textarea
+                        id="hm-card-description"
+                        rows={2}
+                        maxLength={400}
+                        value={activeHeroCard.description}
+                        onChange={(e) =>
+                          handleUpdateHeroCard(activeHeroCard.cardId, {
+                            description: e.target.value,
+                          })
+                        }
+                        placeholder="Short hero copy for this slide..."
+                      />
+                    </div>
+
+                    <div className="admin-form-field">
+                      <label className="admin-field-label" htmlFor="hm-card-image">
+                        Card Image URL
+                      </label>
+                      <input
+                        id="hm-card-image"
+                        type="text"
+                        value={activeHeroCard.image}
+                        onChange={(e) =>
+                          handleUpdateHeroCard(activeHeroCard.cardId, { image: e.target.value })
+                        }
+                        placeholder="https://... (defaults to linked product image)"
+                      />
+                    </div>
+
+                    {activeHeroLinkedProduct && (
+                      (() => {
+                        const gallery = Array.from(
+                          new Set(
+                            [
+                              activeHeroLinkedProduct.image,
+                              ...(Array.isArray(activeHeroLinkedProduct.images)
+                                ? activeHeroLinkedProduct.images
+                                : []),
+                            ].filter(Boolean)
+                          )
+                        );
+                        if (gallery.length <= 1) return null;
+                        return (
+                          <div className="hm-card-gallery-picks">
+                            <span className="admin-field-label">Quick Pick Product Image</span>
+                            <div className="hm-card-gallery-row">
+                              {gallery.map((imgUrl, gIdx) => (
+                                <button
+                                  key={`${activeHeroCard.cardId}-img-${gIdx}`}
+                                  type="button"
+                                  className={`hm-gallery-thumb-btn ${
+                                    activeHeroCard.image === imgUrl ? "active" : ""
+                                  }`}
+                                  onClick={() =>
+                                    handleUpdateHeroCard(activeHeroCard.cardId, { image: imgUrl })
+                                  }
+                                  aria-label={`Use product image ${gIdx + 1} for card ${activeHeroIndex + 1}`}
+                                >
+                                  <img
+                                    src={getSafeImageSrc(imgUrl)}
+                                    alt={`Option ${gIdx + 1}`}
+                                    onError={handleImageFallback}
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()
+                    )}
+                  </div>
+                )}
+
                 <label className="admin-field-label" htmlFor="hm-featured-search">
-                  Search &amp; Select Featured Product
+                  {activeHeroCard
+                    ? `Link Catalog Product for Slide #${activeHeroIndex + 1}`
+                    : "Search & Select Featured Product"}
                 </label>
                 <input
                   id="hm-featured-search"
@@ -597,7 +1090,13 @@ export default function AdminHomepageManager() {
                     <button
                       type="button"
                       className="hm-clear-pick-btn"
-                      onClick={() => setFeaturedProductId("")}
+                      onClick={() => {
+                        if (activeHeroCard) {
+                          handleRemoveHeroCard(activeHeroCard.cardId);
+                        } else {
+                          setFeaturedProductId("");
+                        }
+                      }}
                     >
                       Clear
                     </button>
@@ -613,7 +1112,9 @@ export default function AdminHomepageManager() {
                     <p className="hm-empty-products">No matching active products found.</p>
                   ) : (
                     filteredProducts.slice(0, 40).map((product) => {
-                      const isPicked = String(product._id) === String(featuredProductId);
+                      const isPicked =
+                        String(product._id) ===
+                        String(activeHeroCard?.productId || featuredProductId);
                       return (
                         <button
                           key={product._id}
@@ -621,7 +1122,7 @@ export default function AdminHomepageManager() {
                           role="option"
                           aria-selected={isPicked}
                           className={`hm-product-pick-row ${isPicked ? "active" : ""}`}
-                          onClick={() => setFeaturedProductId(product._id)}
+                          onClick={() => handlePickProductForHeroCard(product)}
                         >
                           <img
                             src={getSafeImageSrc(product.image)}
@@ -687,12 +1188,37 @@ export default function AdminHomepageManager() {
                   id="hm-slide-count"
                   type="number"
                   min={1}
-                  max={10}
+                  max={MAX_HERO_CARDS}
                   value={slideCount}
-                  onChange={(e) => setSlideCount(Math.max(1, Math.min(10, Number(e.target.value) || 1)))}
+                  onChange={(e) =>
+                    setSlideCount(Math.max(1, Math.min(MAX_HERO_CARDS, Number(e.target.value) || 1)))
+                  }
                 />
               </div>
             </div>
+
+            <div className="hm-hero-only-actions">
+              <button
+                type="button"
+                className="hm-btn-secondary"
+                onClick={handlePreviewHero}
+                disabled={Boolean(busyAction)}
+              >
+                {busyAction === "previewHero" ? "Previewing Hero..." : "Preview Hero"}
+              </button>
+              <button
+                type="button"
+                className="hm-btn-primary"
+                onClick={handleSaveHeroOnly}
+                disabled={Boolean(busyAction)}
+              >
+                {busyAction === "saveHero" ? "Saving Hero..." : "Save Hero Carousel"}
+              </button>
+            </div>
+            <p className="hm-helper-note hm-hero-preserve-note">
+              Saving the hero carousel preserves your existing Popular Items, New Arrivals, and
+              Categories untouched.
+            </p>
           </div>
 
           {/* CATEGORY VISIBILITY & ORDERING */}
@@ -844,7 +1370,9 @@ export default function AdminHomepageManager() {
                 </div>
                 <div className="hm-mini-hero-body">
                   <div className="hm-mini-hero-top">
-                    <span className="hm-mini-hero-pill">{previewData?.heroLabel || heroLabel}</span>
+                    <span className="hm-mini-hero-pill">
+                      {activePreviewSlide.heroLabel || previewData?.heroLabel || heroLabel}
+                    </span>
                     {previewData?.heroSlides?.length > 1 && (
                       <span className="hm-mini-counter">
                         {String(previewSlideIndex + 1).padStart(2, "0")} /{" "}
